@@ -145,51 +145,52 @@ Do not attempt to use the current server with the client's 7.4, 8.6, or 10.98
 modes. Those client modes require a matching server backend or a protocol
 translation layer, which is out of scope for this server distribution.
 
-## 5. Client assets: the main missing prerequisite
+## 5. Client assets
 
-The clone contains no versioned client assets:
-
-```text
-data/things/
-  .gitignore
-  README.md
-data/sounds/
-  .gitignore
-  README.md
-```
-
-For client 1310 the client expects a modern asset pack under:
+Versioned client assets are not committed; they stay in the standard ignored
+layout:
 
 ```text
-data/things/1310/
-data/sounds/1310/     (optional; without it sound is unavailable)
+data/things/<version>/Tibia.dat
+data/things/<version>/Tibia.spr
+data/things/1310/                # modern metadata (appearances/staticdata)
+data/sounds/<version>/           # optional
 ```
 
-The modern path (`version >= 1281`, `GameLoadSprInsteadProtobuf` not set) uses:
+### Native matching rule
 
-- `catalog-content.json`
-- appearance/static-data files loaded by `g_things.loadAppearances` and
-  `g_things.loadStaticData`
-- sprite/appearance data referenced by the catalog
+Legacy clients are **never** mixed with the 13.10 `items.otb`. Each test uses
+one matching stack:
 
-The auto-installer (`modules/client_assets`) can fetch assets from
-`dudantas/tibia-client`, enabled by default in `init.lua`. This requires
-internet access and therefore is **not** suitable for the fully offline bundle.
+```text
+server map + server items.otb + client Tibia.dat + Tibia.spr
+```
 
-For the offline project, choose one:
+For example, the 8.60 test uses `realmap.otbm`, `Tibia860/items.otb`,
+`data/things/860/Tibia.dat`, and `Tibia.spr`. The server still speaks protocol
+1310/1311; item IDs are native to the selected OTB.
 
-1. **Preinstall assets (recommended):** obtain a 13.10 asset pack, place it in
-   `game_client/data/things/1310/` and optionally `data/sounds/1310/`, then set
-   `Services.clientAssets.enabled = false`.
-2. Allow the client's first-run asset downloader online, then package the
-   resulting `data/things/1310/` and `data/sounds/1310/` directories.
-3. Build a custom asset pack and make the client load it from the standard
-   `data/things/<version>/` path.
+### 13.10 default
 
-Do not move the runtime source of truth: the client's asset contract requires
-`data/things/<version>/` and `data/sounds/<version>/` (see client `AGENTS.md`).
-Tibia client assets may be proprietary; do not commit them unless their license
-allows it.
+The 13.10 server/datapack remains the default. The modern client path uses the
+13.10 `appearances`/`staticdata` metadata under `data/things/1310/`. The full
+13.10 sprite sheets are not downloaded by the bootstrap script; the tested
+legacy path is native.
+
+### Bootstrap
+
+```powershell
+tools\bootstrap_client_assets.ps1
+```
+
+This downloads the 13.10 metadata files and copies the local
+`game_client/test_clients/Tibia*` DAT/SPR pairs into `data/things/<version>/`.
+It does not commit any assets.
+
+The auto-installer (`modules/client_assets`) is disabled in
+`game_client/init.lua` for offline work. Do not move the runtime source of
+truth: the client's asset contract requires `data/things/<version>/` and
+`data/sounds/<version>/` (see client `AGENTS.md`).
 
 ## 6. Important configuration files
 
@@ -326,28 +327,40 @@ behaviour is unchanged. `vcpkg-configuration.json` already points at
 
 ## 8. Server/client integration checklist
 
-1. Finish/verify the OTClient build in `game_client/`.
-2. Acquire a 13.10 asset pack and install it at
-   `game_client/data/things/1310/`; optionally sounds at
-   `game_client/data/sounds/1310/`.
-3. Set `Services.clientAssets.enabled = false` for offline runs.
-4. Add the local server entry in `init.lua` with protocol `1310`, host
-   `127.0.0.1`, login port `8080`, HTTP login enabled.
-5. Start the server with matching ports:
-   `tfs --offline --http-port=8080 --game-port=7172 --status-port=7171`.
-6. Log in as `1/1`; verify the five characters appear.
-7. Select a character and verify map rendering, walking, and an action trigger.
-8. Keep the client and server logs; client logs go to the work directory as
+1. Build the client (`cmake --build --preset windows-debug`).
+2. Bootstrap assets: `tools\bootstrap_client_assets.ps1`.
+3. Choose a native profile:
+   ```powershell
+   tools\run_legacy_profile.ps1 -Version 1098 -RunSeconds 90
+   ```
+   Use 1098, 860, 800, or 740. The runner swaps the matching map and
+   `items.otb`, starts the server, and restores 13.10 afterward.
+4. Start the client with the matching asset version:
+   ```powershell
+   $env:OTCLIENT_ASSET_VERSION = '1098'
+   game_client\otclient.exe
+   ```
+   For automation:
+   ```powershell
+   tools\client_smoke_test.ps1 -AssetVersion 1098
+   ```
+5. Log in as `1/1`; verify the five characters appear.
+6. Select a character and verify map rendering, walking, and an action trigger.
+7. Keep the client and server logs; client logs go to the work directory as
    `otclient.log`.
 
 ## 9. Current gaps and risks
 
-- **No assets in the clone.** Client cannot render 13.10 until a pack is added.
-- **Auto-downloader is online by default.** Disable it for offline tests.
-- **Default client version is 860.** Set the local server entry/protocol to 1310.
-- **Default login port is 7171.** For 13.10 HTTP login, use the HTTP port
-  (8080), not the game port (7172).
-- **No protocol/login integration tests** in the client test suite.
+- **Assets are local-only.** Bootstrap them with
+  `tools\bootstrap_client_assets.ps1`; do not commit them.
+- **13.10 sprite sheets are not installed.** The 13.10 metadata is present for
+  the modern path; legacy native tests use the local 7.4-10.98 DAT/SPR packs.
+- **Legacy native content is only as complete as the DAT.** Missing IDs use a
+  placeholder and are logged.
+- **Server datapack remains 13.10.** Old maps may log 13.10 monster/outfit/loot
+  mismatches; map rendering is the verified target.
+- **Animation fallback:** `item-ticks-per-frame: 250` for legacy DATs; verify
+  water/torch speed per client version.
 - **Client tests not run yet.** The `windows-tests` preset has not been built.
 - **C++ standard divergence:** server C++23, client C++20 on MSVC; do not link
   them into one binary casually.
@@ -359,11 +372,9 @@ behaviour is unchanged. `vcpkg-configuration.json` already points at
 
 ## 10. Recommended next work
 
-1. Configure, build, and run the `windows-tests` client test preset.
-2. Create the 13.10 asset staging directory and a local-only `init.lua` profile.
-3. Add a launcher/test profile that starts TFS on loopback and the client with
-   the matching host/port/version.
-4. Add a client-side smoke test or scripted login path after assets are
-   available.
-5. Only then consider old-protocol support; it is a server-backend problem, not
-   a client configuration change.
+1. Run native client smoke tests for 8.60, 8.00, and 7.40 (10.98 already passes).
+2. Add an in-game asset-version selector (the setting/env path is functional).
+3. Build and run the `windows-tests` client preset.
+4. Record animation/visual checks and finalize the native profile docs.
+5. Keep the 13.10 server/map/OTB as the default; do not reintroduce
+   cross-version mapping.

@@ -4333,6 +4333,14 @@ ItemPtr ProtocolGame::getItem(const InputMessagePtr& msg, int id)
         id = msg->getU16();
     }
 
+    if (id == 0 || !g_things.isValidDatId(id, ThingCategoryItem)) {
+        const auto placeholder = g_things.getPlaceholderItemId();
+        if (placeholder != 0) {
+            g_logger.warning("ProtocolGame::getItem: invalid item id {}; using placeholder {}", id, placeholder);
+            id = placeholder;
+        }
+    }
+
     const auto& item = Item::create(id);
 
     if (!item) {

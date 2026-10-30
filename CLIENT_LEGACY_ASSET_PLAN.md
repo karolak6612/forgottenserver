@@ -1,316 +1,273 @@
-# Client Legacy Asset Compatibility Plan
+# Client Legacy Asset Plan (Native Matching Stacks)
 
-Status: proposed  
-Owner: client/server integration  
+Status: revised after user clarification  
 Server target: TFS 1.7 offline, protocol **1310/1311**  
-Client target: OTClient `1fcea26f23ef1d1857103ef446c0190955523ca8`  
-First map: `data/world/forgotten.otbm`  
-Asset packs: 7.40, 8.00, 8.60, 10.98
+Client target: vendored OTClient at `game_client/`  
+Default datapack: 13.10  
+Test packs: 7.40, 8.00, 8.60, 10.98
+
+> **No cross-version item-ID mapping.** A legacy client is never used with the
+> 13.10 `items.otb`. Each test uses a matching stack:
+>
+> ```text
+> map + items.otb + Tibia.dat + Tibia.spr  (same client version)
+> ```
+>
+> The server still speaks the 13.10 protocol. Item IDs are whatever the
+> matching `items.otb` defines; the client sends those same IDs back.
 
 ## Goal (copy-paste)
 
-> Extend the vendored OTClient so it can connect to the existing offline TFS
-> 13.10 server (protocol 1310/1311) while rendering any legacy
-> `Tibia.dat`/`Tibia.spr` asset pack: 7.40, 8.00, 8.60, and 10.98. The client
-> must keep 13.10 IDs for all outgoing actions, load 13.10
-> `appearances`/`staticdata` metadata for names and flags, and use a
-> per-asset mapping table (13.10 client ID -> legacy sprite ID) to render
-> legacy sprites. The first rendering target is the current `forgotten.otbm`
-> map; then each legacy map with its matching `items.otb`/assets. Unmapped
-> items must render a placeholder and be logged/reported, not crash. Deliver an
-> asset-version setting/selector, 13.10 metadata bootstrap, a mapping generator
-> for all four asset versions, a hybrid ThingType loader, coverage reports,
-> automated server/client smoke tests, and docs. Keep proprietary
-> DAT/SPR/maps/assets out of Git; do not downgrade the server to 1.4.2; do not
-> rewrite outgoing protocol IDs; keep the 13.10 datapack as the default.
+> Extend the vendored OTClient so it can speak the 13.10 protocol against the
+> existing offline TFS server while rendering legacy `Tibia.dat`/`Tibia.spr`
+> packs (7.40, 8.00, 8.60, 10.98). Every test uses a **matching** map,
+> `items.otb`, DAT, and SPR from the same client version; the 13.10
+> `items.otb` is never mixed with a legacy client. The client loads its selected
+> DAT/SPR natively, keeps protocol 1310/1311, and sends the same item IDs the
+> matching server OTB defines. The default stack remains the 13.10 datapack and
+> map. Deliver an asset-version setting/selector, a native legacy DAT loader, a
+> server profile runner that swaps the matching map/OTB, coverage/reporting for
+> loaded assets, automated server/client smoke tests, and docs. Unmapped or
+> invalid IDs must render a placeholder and be logged, not crash. Keep
+> proprietary DAT/SPR/maps/assets out of Git; do not downgrade the server to
+> 1.4.2; do not rewrite outgoing protocol IDs.
 
 ## Definition of done
 
-1. The client logs in as account `1/1` against `build/RelWithDebInfo/tfs.exe`
-   using 13.10 protocol and each legacy asset pack.
-2. The client can enter `forgotten.otbm` with 10.98 assets and render the map,
-   creatures, and items without crashes.
-3. 8.60, 8.00, and 7.40 asset packs also load and render; missing sprites are
-   deterministic placeholders and are reported by ID.
-4. The mapping generator produces `data/mappings/<assetVersion>.json` for all
-   four versions, with manual overrides where name matching is ambiguous.
-5. A coverage report shows mapped/unmapped/placeholder counts for every map and
-   asset combination.
-6. 13.10 client IDs are still sent for use/move/attack/look; the server accepts
-   the actions.
-7. The offline server tests remain 11/11, the client build passes, and the new
-   mapping/smoke tests pass.
-8. The client runs with the asset downloader disabled and with networking
-   restricted to loopback.
-9. `README-OFFLINE.md`, `GAME_CLIENT_INVENTORY.md`, and this plan are updated;
-   all proprietary assets remain ignored by Git.
+1. The default 13.10 offline server still starts, seeds five characters, and
+   passes the existing 11/11 tests.
+2. The client can select an asset version (7.40, 8.00, 8.60, 10.98) and loads
+   that version's `data/things/<version>/Tibia.dat` + `Tibia.spr` natively.
+3. For each legacy version, the server profile uses the **same** version's map
+   and `items.otb`; the client logs in as `1/1` and renders the map without
+   protocol desync.
+4. Item IDs sent by the client are the IDs from the selected OTB; no 13.10 to
+   legacy ID mapping is used.
+5. Invalid/unmapped IDs produce a placeholder and a bounded log, never a crash.
+6. The animation fallback is natural for legacy items (currently
+   `item-ticks-per-frame: 250`).
+7. A profile runner can switch the server between:
+   - 13.10 + `forgotten.otbm` + 13.10 `items.otb`
+   - 10.98 + `1098.otbm` + 10.98 `items.otb`
+   - 8.60 + `realmap.otbm` + 8.60 `items.otb`
+   - 8.00 + `realera.otbm` + 8.00 `items.otb`
+   - 7.40 + `Tibia74.otbm` + 7.40 `items.otb`
+   and restores the 13.10 defaults afterward.
+8. Automated server and client smoke tests report success/failure without
+   manual clicking.
+9. `README-OFFLINE.md`, `GAME_CLIENT_INVENTORY.md`, and this plan describe the
+   native matching workflow.
+10. Proprietary maps/DAT/SPR/OTB assets remain ignored by Git.
 
-## Current state (baseline)
+## Current state
 
-- Server offline SQLite build works; HTTP login `1/1` returns five characters.
-- Server protocol is 1310/1311; map `forgotten.otbm` is 2048x2048 and uses
-  2,382 unique item IDs, maximum 8,796.
-- Client is vendored and builds `game_client/otclient.exe`.
-- `game_client/test_clients/` contains 7.40/8.00/8.60/10.98 DAT/SPR, `items.otb`,
-  and maps. It is ignored by Git.
+- Server offline SQLite build is complete; protocol 1310/1311; 11/11 tests.
 - Server compatibility switch `--allow-any-map` /
-  `allowUnsupportedMapVersions` lets old OTBM maps and old `items.otb` files
-  load. A 7.4 map + 7.4 OTB loaded with zero skipped items.
-- 13.10 metadata is available in the `dudantas/tibia-client` tag
-  `13.10.12892` (`appearances`, `staticdata`, `catalog-content.json`).
+  `allowUnsupportedMapVersions` allows older maps/OTB headers and logs skips.
+- 7.40 map + 7.40 OTB loaded with zero skipped items (65,000x65,000).
+- 8.60 map + 8.60 OTB loaded (34,106x33,225) and the 8.60 client logged in as
+  `Druid` with native DAT/SPR.
+- Client asset/protocol split and native legacy DAT mode are implemented:
+  - `asset-version` setting and `OTCLIENT_ASSET_VERSION` env.
+  - `GameLoadSprInsteadProtobuf` enabled for legacy assets.
+  - DAT parsing uses the **asset version**, not the protocol version.
+  - 13.10 modern path remains.
+- Animation fallback changed from 75 ms to 250 ms per item phase.
+- English is the default locale on a fresh profile.
+- Cross-version mapping artifacts have been removed.
 
 ## Architecture
 
 ### Version axes
 
 ```text
-protocolVersion = 1310/1311   (server login and game protocol)
-assetVersion    = 740 | 800 | 860 | 1098  (Tibia.dat / Tibia.spr)
-metadataVersion = 1310        (appearances / staticdata)
+protocolVersion = 1310/1311   (always the server protocol)
+assetVersion    = 740 | 800 | 860 | 1098 | 1310
+stackVersion    = same as assetVersion for legacy tests
 ```
 
-Do not use the asset version as the protocol version. Login always negotiates
-13.10/13.11.
+For legacy tests:
 
-### Hybrid ThingType
-
-For each category (item, creature, effect, missile), build a `ThingType` keyed by
-the **13.10 client ID**:
-
-- Metadata (name, description, flags, market, stackability, containers) comes
-  from the 13.10 `appearances.dat`/`staticdata.dat`.
-- Sprite layout (`m_sprites`, size, layers, pattern X/Y/Z, animation phases)
-  comes from the mapped legacy `ThingType` loaded from `Tibia.dat`/`Tibia.spr`.
-- If no legacy thing type exists, use a placeholder and log the 13.10 ID.
-
-This keeps all outgoing packet IDs at 13.10 while changing only the sprite
-source.
-
-### Mapping table
-
-`data/mappings/<assetVersion>.json`:
-
-```json
-{
-  "assetVersion": 1098,
-  "protocolVersion": 1310,
-  "items": { "<1310 client id>": "<legacy client id>" },
-  "outfits": { "<1310 outfit id>": "<legacy outfit id>" },
-  "effects": { "<1310 effect id>": "<legacy effect id>" },
-  "missiles": { "<1310 missile id>": "<legacy missile id>" }
-}
+```text
+server items.otb == assetVersion
+server map       == assetVersion
+client DAT/SPR   == assetVersion
 ```
 
-Rules:
+### Native legacy loader
 
-1. Match items by name first (13.10 name -> legacy name).
-2. Use identity IDs where the legacy DAT has the same ID and the type matches.
-3. Apply manual overrides from `data/mappings/overrides/<version>.json`.
-4. Fall back to a placeholder for every remaining ID.
-5. Never send a legacy ID to the server.
+- `modules/game_things/things.lua` loads `data/things/<assetVersion>/Tibia.dat`
+  and `Tibia.spr`.
+- `g_game.setAssetVersion(assetVersion)` makes `ThingType::unserialize` use the
+  correct DAT attribute layout (7.4/8.0/8.6/10.98).
+- `GameLoadSprInsteadProtobuf` makes the client use `g_sprites` instead of
+  modern appearance sprite sheets.
+- No 13.10 `appearances.dat` or mapping is loaded for legacy assets.
+- Protocol 1310 packet parsing/sending is unchanged.
+- Placeholder fallback:
+  - invalid item IDs use a valid item from the selected DAT (first/preferred),
+  - missing items are logged once per ID (bounded),
+  - effects/outfits/missiles get category placeholders where possible.
 
-### Mapping sources
+### Server profiles
 
-- 13.10: `data/items/items.xml`, `data/items/items.otb`,
-  `data/things/1310/appearances.dat`.
-- 10.98: TFS 1.4.2 `data/items/items.xml` + `test_clients/Tibia1098/items.otb`.
-- 8.60: 8.6 datapack `items.xml` + `test_clients/Tibia860/items.otb`.
-- 8.00: 8.0 datapack `items.xml` + `test_clients/Tibia800/items.otb`.
-- 7.40: TibiaCore 7.4 source/datapack + `test_clients/Tibia740/items.otb`.
+The server's `items.otb` and map are switched together, never independently.
+The runner backs up the 13.10 OTB and restores it when finished.
 
-If a legacy `items.xml` is unavailable, extract names from the closest
-datapack and mark the gaps in the overrides file.
-
-## Phases A-Z
+## Phases
 
 ### A. Baseline and guardrails
 
-- Commit this plan.
-- Record the server/client build commands and baseline test results.
-- Add a `tools/client_asset_report.py` skeleton and the mapping JSON schema.
-- Acceptance: plan committed; server 11/11; client build still passes.
+- Confirm default 13.10 server + 11/11 tests.
+- Keep this revised plan in the repo.
+- Acceptance: clean default run; no mapping files in Git.
 
 ### B. Asset bootstrap
 
-- Fetch only 13.10 metadata (`appearances.dat`, `staticdata.dat`,
-  `catalog-content.json`) from tag `13.10.12892`; do not fetch the 13.10 sprite
-  sheets.
-- Install metadata under `game_client/data/things/1310/`.
-- Copy legacy DAT/SPR into `game_client/data/things/740/`, `800/`, `860/`,
-  `1098/`.
-- Add `tools/verify_client_assets.py` with SHA-256 verification.
-- Acceptance: metadata and all four DAT/SPR sets are present and verified;
-  files remain ignored by Git.
+- Keep 13.10 metadata under `data/things/1310/` for the modern default.
+- Install legacy DAT/SPR under `data/things/740`, `800`, `860`, `1098`.
+- Add `tools/bootstrap_client_assets.ps1` / Python to copy from
+  `game_client/test_clients/` and verify sizes/SHA-256.
+- Acceptance: each version has `Tibia.dat` and `Tibia.spr`; assets ignored.
 
-### C. Protocol/asset split
+### C. Native client mode
 
-- Add an `assetVersion` setting to the client (Lua setting plus `g_game`
-  accessor).
-- Change `modules/game_things/things.lua` to load sprites from
-  `data/things/<assetVersion>/` and metadata from `data/things/1310/`.
-- Enable `GameLoadSprInsteadProtobuf` whenever `assetVersion < 1281`.
-- Add a local server entry for `127.0.0.1:8080`, protocol `1310`,
-  `httpLogin=true`.
-- Acceptance: the client loads 10.98 DAT/SPR while logging in as 1310.
+- Legacy `things.lua` path loads DAT/SPR only; no appearances/mapping.
+- `asset-version` setting/env selector.
+- Default 13.10 path remains.
+- Acceptance: 10.98 client loads 10.98 DAT/SPR with protocol 1310.
 
-### D. Hybrid ThingType loader
+### D. Native profile runner
 
-- Refactor `ThingTypeManager::loadDat` to load into a standalone legacy table.
-- Parse 13.10 `appearances.dat`/`staticdata.dat` for metadata.
-- Build hybrid thing types keyed by 13.10 client ID; copy sprite fields from the
-  mapped legacy type.
-- Add placeholder handling and one-time-per-ID logging.
-- Acceptance: current map + 10.98 assets renders; no crash on unknown IDs.
+- Add `tools/run_legacy_profile.ps1`:
+  - stop the running server,
+  - back up `data/items/items.otb`,
+  - copy the selected version's `items.otb`, map, spawn/house XML,
+  - generate a temporary config with a separate SQLite DB,
+  - start the server and wait for the ready file,
+  - on exit restore 13.10 OTB/map/config.
+- Acceptance: profiles for 740/800/860/1098 start and restore cleanly.
 
-### E. Item mapping generator
+### E. 10.98 native test
 
-- Implement `tools/generate_client_mappings.py`.
-- Parse 13.10 and legacy `items.xml`/`items.otb`; match by name and ID.
-- Emit `data/mappings/<version>.json` and override templates.
-- Implement `tools/client_asset_report.py` to report coverage for a map.
-- Acceptance: current map reaches 100% mapped for 10.98; coverage reports exist
-  for 8.6/8.0/7.4.
+- Server: `1098.otbm` + 10.98 OTB.
+- Client: 10.98 DAT/SPR, protocol 1310.
+- Acceptance: login, map render, walk, look, item use.
 
-### F. Current-map vertical slice
+### F. 8.60 native test
 
-- Start the offline server with the normal 13.10 `items.otb` and
-  `forgotten.otbm`.
-- Log in with 10.98 assets; verify character list, map render, walking, looking,
-  inventory, item use, and logout/relogin.
-- Capture `otclient.log` and server log; add screenshots to the test notes.
-- Acceptance: no missing mapped IDs; actions reach the server with 13.10 IDs.
+- Server: `realmap.otbm` + 8.60 OTB.
+- Client: 8.60 DAT/SPR.
+- Acceptance: login, map render; document 13.10 datapack outfit/item warnings.
 
-### G. All asset versions on the current map
+### G. 8.00 native test
 
-- Repeat the vertical slice with 8.60, 8.00, and 7.40 assets.
-- Expect placeholders for 7.4/8.0 items that do not exist in those DATs.
-- Tune the mapping/overrides and record expected gaps.
-- Acceptance: all four authenticate and render; placeholder counts are reported.
+- Server: `realera.otbm` + 8.00 OTB.
+- Client: 8.00 DAT/SPR.
+- Acceptance: login, map render, placeholders logged.
 
-### H. Legacy maps with matching OTB/assets
+### H. 7.40 native test
 
-- Use the server compatibility switch and matching `items.otb`:
-  - 10.98 `1098.otbm` + 10.98 OTB/assets.
-  - 8.60 `realmap.otbm` + 8.60 OTB/assets.
-  - 8.00 `realera.otbm` + 8.00 OTB/assets.
-  - 7.40 `Tibia74.otbm` + 7.40 OTB/assets.
-- Keep the 13.10 `items.otb` as the default; treat the OTB switch as a test
-  profile.
-- Acceptance: each map loads with its matching OTB; expected spawn/NPC
-  warnings are documented.
+- Server: `Tibia74.otbm` + 7.40 OTB.
+- Client: 7.40 DAT/SPR.
+- Acceptance: login, map render; 980 placeholder map items can be expected.
 
-### I. Creatures, outfits, effects, missiles
+### I. Animation and rendering polish
 
-- Build ID mapping tables for the remaining categories.
-- Use identity mapping where the legacy DAT has the ID; otherwise fall back to
-  a configured default outfit/effect/missile.
-- Verify monsters, player outfits, combat effects, and distance missiles.
-- Acceptance: no crashes; fallback counters reported.
+- Keep `item-ticks-per-frame: 250` for legacy DAT fallback.
+- Confirm water/torch animation speed.
+- Ensure placeholder logging is bounded and visible in the log.
+- Acceptance: no blazing-fast legacy water; no crash.
 
-### J. Client UX and configuration
+### J. Asset selector
 
-- Add an asset-pack selector to the login/options UI (or a documented settings
-  profile for the first iteration).
-- Persist the selection per profile; default to 13.10.
-- Show missing-asset/placeholder information in the client log, not a modal
-  spam.
-- Acceptance: switching asset packs does not require editing files.
+- Add an in-game/login asset-version selector, or a documented settings profile
+  if UI work is deferred:
+  - 7.40, 8.00, 8.60, 10.98, 13.10.
+- Persist per profile; default 13.10.
+- Acceptance: switching packs does not require editing Lua.
 
 ### K. Automated tests
 
-- Server contract test: start offline server, HTTP login, five characters,
-  loopback-only listeners, restart persistence.
-- Mapping test: generated JSON has no duplicate/ambiguous entries; coverage
-  thresholds for the current map.
-- Client smoke test: `--user-dir` profile, auto-login, `g_game.isOnline()`,
-  player position/tile check, JSON result, clean exit.
-- Add commands to `README-OFFLINE.md` and CI where practical.
-- Acceptance: all new tests pass; existing 11/11 still pass.
+- Server contract: existing `offline_smoke_test.py`.
+- Native profile test: start with a legacy OTB/map, HTTP login, assert five
+  characters, map size/log, loopback.
+- Client smoke: auto-login with `--user-dir`, write `otclient-smoke.json`
+  (`assetVersion`, `online`, character name, position), exit code 0/1.
+- Mapping tests are not part of this plan.
+- Acceptance: tests pass for default and at least 10.98/8.60 profiles.
 
-### L. Offline isolation and packaging
+### L. Docs and final acceptance
 
-- Disable network access or block outbound traffic; run server + client.
-- Confirm the client asset downloader is disabled and no external requests are
-  made.
-- Confirm listeners are loopback-only.
-- Produce a local test bundle with server, client, metadata, and chosen legacy
-  assets (not committed).
-- Acceptance: clean machine/offline run works.
-
-### M. Documentation and final acceptance
-
-- Update `GAME_CLIENT_INVENTORY.md` with the asset-version matrix and mapping
-  workflow.
-- Update `README-OFFLINE.md` with server OTB switch and client asset commands.
-- Record the final test matrix, placeholder counts, and known limitations.
-- Acceptance: all items in "Definition of done" are checked.
+- Update `README-OFFLINE.md` with profile commands and native rules.
+- Update `GAME_CLIENT_INVENTORY.md` with asset selection, DAT/SPR paths, and
+  animation settings.
+- Record test matrix and known datapack mismatches.
+- Acceptance: all definition-of-done items checked.
 
 ## Test matrix
 
-| Map | Server OTB | Client assets | Expected |
+| Server map | Server OTB | Client DAT/SPR | Expected |
 | --- | --- | --- | --- |
-| `forgotten.otbm` | 13.10 | 10.98 | full render, zero missing mapped |
-| `forgotten.otbm` | 13.10 | 8.60 | full/expected gaps |
-| `forgotten.otbm` | 13.10 | 8.00 | placeholders for missing items |
-| `forgotten.otbm` | 13.10 | 7.40 | placeholders for missing items |
-| `1098.otbm` | 10.98 | 10.98 | full render |
-| `realmap.otbm` | 8.60 | 8.60 | full render |
-| `realera.otbm` | 8.00 | 8.00 | full render |
-| `Tibia74.otbm` | 7.40 | 7.40 | full render, zero skipped items |
+| `forgotten.otbm` | 13.10 | 13.10 | default |
+| `1098.otbm` | 10.98 | 10.98 | native |
+| `realmap.otbm` | 8.60 | 8.60 | native |
+| `realera.otbm` | 8.00 | 8.00 | native |
+| `Tibia74.otbm` | 7.40 | 7.40 | native |
 
-Cross-combinations are optional after the diagonal matrix passes.
+No cross-version rows. The 13.10 OTB is never paired with a legacy client.
 
 ## Deliverables
 
-- `CLIENT_LEGACY_ASSET_PLAN.md` (this file).
-- `tools/generate_client_mappings.py`
-- `tools/client_asset_report.py`
-- `tools/verify_client_assets.py`
-- `data/mappings/<version>.json` and overrides.
-- Client changes for asset version, hybrid ThingType, placeholder handling.
-- Client asset-pack selector/settings profile.
-- Server/client smoke test scripts.
-- Updated `GAME_CLIENT_INVENTORY.md` and `README-OFFLINE.md`.
+- Native asset-version setting/selector.
+- Native legacy DAT loader (already implemented).
+- `tools/run_legacy_profile.ps1`.
+- `tools/bootstrap_client_assets.ps1` or Python equivalent.
+- Server/client smoke tests.
+- Updated docs.
+- No mapping files, no mapping generator.
 
 ## Non-goals
 
-- Downgrading the server to TFS 1.4.2.
+- Using 8.6/8.0/7.4 clients with the 13.10 `items.otb`.
+- Cross-version item-ID mapping.
+- Downgrading the server to 1.4.2.
 - Changing the server protocol away from 1310/1311.
-- Rewriting outgoing protocol IDs to legacy IDs.
-- Committing proprietary DAT/SPR/maps/assets.
-- Converting 7.4/8.0 maps with RME as part of the first delivery.
-- Achieving 1:1 visual fidelity for items that never existed in 7.4/8.0.
-- Replacing the server's 13.10 `items.otb`/datapack as the default.
+- Rewriting outgoing protocol IDs.
+- Committing proprietary maps/DAT/SPR/OTB/assets.
+- A full legacy datapack for monsters/NPCs; the server datapack stays 13.10.
+  Old-map tests may log 13.10-monster outfit/loot mismatches.
 
-## Risks and mitigations
+## Risks
 
 | Risk | Mitigation |
 | --- | --- |
-| Legacy `items.xml` names missing | Source old datapacks; manual overrides; ID fallback |
-| Name collisions | Match name + type/flags; review overrides |
-| Hybrid loader complexity | Vertical slice; unit tests; coverage logs |
-| 7.4/8.0 missing sprites | Placeholder + report; document expected gaps |
-| Outfits/effects have no names | ID tables and known defaults |
-| Client UI expects modern sprites | Keep 13.10 UI images; only world sprites change |
-| Performance with 172 MB SPR | Atlas/batching checks; measure FPS and memory |
-| Asset licensing | Keep assets untracked; document local bootstrap |
-| Regression in 13.10 path | Default assetVersion 1310; keep existing tests green |
+| 13.10 monster/outfit IDs absent in old DAT | Placeholder outfits; document; use a matching datapack only if provided |
+| Old map spawns reference 13.10 monsters | Map renders; spawn warnings are expected |
+| Old OTB item IDs in server scripts/items.xml | Map/render test only; full gameplay needs a matching datapack |
+| Animation fallback still too fast/slow | Tune `item-ticks-per-frame`; verify water/torch |
+| Proprietary assets | Keep untracked; bootstrap from local `test_clients` |
+| Asset selector UI | Settings profile first, UI after core verification |
 
 ## Commands
 
-Server:
+Default 13.10:
 
 ```powershell
-cmd.exe /c 'call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat" >nul && cmake --build --preset offline --config RelWithDebInfo'
 build\RelWithDebInfo\tfs.exe --offline --ready-file=runtime.json --pid-file=server.pid
+game_client\otclient.exe
 ```
 
-Client:
+Native profile:
 
 ```powershell
-$env:VCPKG_ROOT = 'C:\vcpkg'
-cmake --preset windows-debug
-cmake --build --preset windows-debug
+tools\run_legacy_profile.ps1 -Version 860
+```
+
+Client selection:
+
+```powershell
+$env:OTCLIENT_ASSET_VERSION = '860'
 game_client\otclient.exe
 ```
 
@@ -320,9 +277,3 @@ Tests:
 ctest --test-dir build -C RelWithDebInfo --output-on-failure
 python tools\offline_smoke_test.py --tfs build\RelWithDebInfo\tfs.exe --source .
 ```
-
-## Commit policy
-
-Commit locally after each phase. Never push. Keep assets/maps/build outputs out
-of Git. Record the exact asset version, map, OTB, and client commit in each test
-note.

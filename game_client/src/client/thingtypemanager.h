@@ -78,6 +78,7 @@ public:
 
     const ThingTypePtr& getThingType(uint16_t id, ThingCategory category);
     ThingType* getRawThingType(uint16_t id, ThingCategory category);
+    uint16_t getPlaceholderItemId() const { return m_placeholderIds[ThingCategoryItem]; }
 
     const ThingTypeList& getThingTypes(ThingCategory category);
 
