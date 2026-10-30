@@ -2271,6 +2271,7 @@ void LuaScriptInterface::registerFunctions()
 	registerEnumIn(L, "configKeys", ConfigManager::ONLINE_OFFLINE_CHARLIST);
 	registerEnumIn(L, "configKeys", ConfigManager::CHECK_DUPLICATE_STORAGE_KEYS);
 	registerEnumIn(L, "configKeys", ConfigManager::OFFLINE_MODE);
+	registerEnumIn(L, "configKeys", ConfigManager::ALLOW_UNSUPPORTED_MAP_VERSIONS);
 
 	registerEnumIn(L, "configKeys", ConfigManager::MAP_NAME);
 	registerEnumIn(L, "configKeys", ConfigManager::HOUSE_RENT_PERIOD);

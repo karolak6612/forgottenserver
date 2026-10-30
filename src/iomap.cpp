@@ -84,21 +84,40 @@ bool IOMap::loadMap(Map* map, const std::filesystem::path& fileName)
 			return false;
 		}
 
+		const bool allowUnsupportedMapVersions =
+		    ConfigManager::getBoolean(ConfigManager::ALLOW_UNSUPPORTED_MAP_VERSIONS);
+
 		if (root_header.majorVersionItems < 3) {
-			setLastErrorString(
-			    "This map need to be upgraded by using the latest map editor version to be able to load correctly.");
-			return false;
+			if (!allowUnsupportedMapVersions) {
+				setLastErrorString(
+				    "This map need to be upgraded by using the latest map editor version to be able to load correctly.");
+				return false;
+			}
+			std::cout << "[Warning - IOMap::loadMap] Map item major version " << root_header.majorVersionItems
+			          << " is older than the supported minimum (3); continuing because allowUnsupportedMapVersions is "
+			             "enabled."
+			          << std::endl;
 		}
 
 		if (root_header.majorVersionItems > Item::items.majorVersion) {
-			setLastErrorString(
-			    "The map was saved with a different items.otb version, an upgraded items.otb is required.");
-			return false;
+			if (!allowUnsupportedMapVersions) {
+				setLastErrorString(
+				    "The map was saved with a different items.otb version, an upgraded items.otb is required.");
+				return false;
+			}
+			std::cout << "[Warning - IOMap::loadMap] Map item major version " << root_header.majorVersionItems
+			          << " is newer than the server's items.otb major version " << Item::items.majorVersion
+			          << "; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
 		}
 
 		if (root_header.minorVersionItems < CLIENT_VERSION_810) {
-			setLastErrorString("This map needs to be updated.");
-			return false;
+			if (!allowUnsupportedMapVersions) {
+				setLastErrorString("This map needs to be updated.");
+				return false;
+			}
+			std::cout << "[Warning - IOMap::loadMap] Map item minor version " << root_header.minorVersionItems
+			          << " is older than the supported minimum (" << CLIENT_VERSION_810
+			          << "); continuing because allowUnsupportedMapVersions is enabled." << std::endl;
 		}
 
 		if (root_header.minorVersionItems > Item::items.minorVersion) {
@@ -199,6 +218,8 @@ bool IOMap::parseMapDataAttributes(OTB::Loader& loader, const OTB::Node& mapNode
 
 bool IOMap::parseTileArea(OTB::Loader& loader, const OTB::Node& tileAreaNode, Map& map)
 {
+	const bool allowUnsupportedMapVersions = ConfigManager::getBoolean(ConfigManager::ALLOW_UNSUPPORTED_MAP_VERSIONS);
+
 	PropStream propStream;
 	if (!loader.getProps(tileAreaNode, propStream)) {
 		setLastErrorString("Invalid map node.");
@@ -286,10 +307,20 @@ bool IOMap::parseTileArea(OTB::Loader& loader, const OTB::Node& tileAreaNode, Ma
 				}
 
 				case OTBM_ATTR_ITEM: {
-					Item* item = Item::CreateItem(propStream);
+					uint16_t itemId = 0;
+					Item* item = Item::CreateItem(propStream, &itemId);
 					if (!item) {
-						setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
-						return false;
+						if (!allowUnsupportedMapVersions) {
+							setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
+							return false;
+						}
+						std::cout << "[Warning - IOMap::loadMap] Skipping unsupported item ID " << itemId
+						          << " at [x: " << x << ", y: " << y << ", z: " << z
+						          << "]; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
+						// The rest of this v1 tile's inline attributes belong to the
+						// skipped item and cannot be interpreted safely.
+						propStream.skip(propStream.size());
+						break;
 					}
 
 					if (isHouseTile && item->isMoveable()) {
@@ -337,17 +368,32 @@ bool IOMap::parseTileArea(OTB::Loader& loader, const OTB::Node& tileAreaNode, Ma
 				return false;
 			}
 
-			Item* item = Item::CreateItem(stream);
+			uint16_t itemId = 0;
+			Item* item = Item::CreateItem(stream, &itemId);
 			if (!item) {
-				setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
-				return false;
+				if (!allowUnsupportedMapVersions) {
+					setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
+					return false;
+				}
+				std::cout << "[Warning - IOMap::loadMap] Skipping unsupported item ID " << itemId << " at [x: " << x
+				          << ", y: " << y << ", z: " << z
+				          << "]; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
+				continue;
 			}
 
 			if (!item->unserializeItemNode(loader, itemNode, stream)) {
-				setLastErrorString(
-				    fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to load item {:d}.", x, y, z, item->getID()));
+				if (!allowUnsupportedMapVersions) {
+					setLastErrorString(
+					    fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to load item {:d}.", x, y, z, item->getID()));
+					delete item;
+					return false;
+				}
+				std::cout << "[Warning - IOMap::loadMap] Skipping item ID " << item->getID() << " at [x: " << x
+				          << ", y: " << y << ", z: " << z
+				          << "]; item attributes could not be parsed and allowUnsupportedMapVersions is enabled."
+				          << std::endl;
 				delete item;
-				return false;
+				continue;
 			}
 
 			if (isHouseTile && item->isMoveable()) {

@@ -494,7 +494,7 @@ public:
 	// Factory member to create item of right type based on type
 	static Item* CreateItem(const uint16_t type, uint16_t count = 0);
 	static Container* CreateItemAsContainer(const uint16_t type, uint16_t size);
-	static Item* CreateItem(PropStream& propStream);
+	static Item* CreateItem(PropStream& propStream, uint16_t* outId = nullptr);
 	static Items items;
 
 	// Constructor for items

@@ -50,10 +50,31 @@ web server is required.
 
 Delete the database files to return to the initial demo state.
 
+## Legacy map / OTB compatibility
+
+For local map and client-asset testing, offline mode enables
+`allowUnsupportedMapVersions` automatically. It bypasses the OTBM item-version
+guardrails and skips item entries the current `items.otb` cannot create, while
+logging every skip. This is intentionally strict-by-default outside offline
+mode; use `--allow-any-map` or the config key explicitly on a test server.
+
+To load a map from a different client version, use the matching client-specific
+`items.otb` as well:
+
+```text
+data/items/items.otb  <- game_client/test_clients/Tibia740/items.otb
+data/world/<map>.otbm <- the matching map
+```
+
+With the matching 7.4 OTB and map, the server loaded a 65,000x65,000 map with
+zero skipped items. The datapack scripts and `items.xml` are still 13.10, so
+this is a map/client compatibility workflow, not a full legacy datapack.
+
 ## Useful options
 
 ```text
 --offline
+--allow-any-map
 --config=config.lua
 --game-port=7172
 --status-port=7171

@@ -15,6 +15,7 @@ void printUsage()
 	std::clog << "Usage:\n"
 	             "\n"
 	             "\t--offline\t\t\tRun as a self-contained loopback server.\n"
+	             "\t--allow-any-map\t\tIgnore OTBM item-version guardrails (compatibility testing).\n"
 	             "\t--config=$1\t\t\tAlternate configuration file path.\n"
 	             "\t--ip=$1\t\t\tIP address of the server.\n"
 	             "\t--http-port=$1\t\tPort for http to listen on.\n"
@@ -39,6 +40,10 @@ bool argumentsHandler(const std::vector<std::string_view>& args)
 		}
 		if (arg == "--offline") {
 			ConfigManager::setOfflineModeForced(true);
+			continue;
+		}
+		if (arg == "--allow-any-map") {
+			ConfigManager::setBoolean(ConfigManager::ALLOW_UNSUPPORTED_MAP_VERSIONS, true);
 			continue;
 		}
 

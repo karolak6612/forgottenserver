@@ -190,6 +190,7 @@ bool ConfigManager::load()
 		boolean[BIND_ONLY_GLOBAL_ADDRESS] = getGlobalBoolean(L, "bindOnlyGlobalAddress", false);
 		boolean[OPTIMIZE_DATABASE] = getGlobalBoolean(L, "startupDatabaseOptimization", true);
 		boolean[OFFLINE_MODE] = offlineModeForced || getGlobalBoolean(L, "offlineMode", false);
+		boolean[ALLOW_UNSUPPORTED_MAP_VERSIONS] = getGlobalBoolean(L, "allowUnsupportedMapVersions", false);
 
 		if (string[IP] == "") {
 			string[IP] = getGlobalString(L, "ip", "127.0.0.1");
@@ -377,6 +378,10 @@ void ConfigManager::applyOfflineDefaults()
 	boolean[OPTIMIZE_DATABASE] = false;
 	boolean[SERVER_SAVE_SHUTDOWN] = false;
 	boolean[ONE_PLAYER_ON_ACCOUNT] = false;
+	// Offline mode is for local map and asset compatibility testing; allow old
+	// OTBM maps to load even when their item-version header is older than the
+	// server's items.otb.
+	boolean[ALLOW_UNSUPPORTED_MAP_VERSIONS] = true;
 }
 
 bool ConfigManager::isOffline() { return getBoolean(OFFLINE_MODE); }

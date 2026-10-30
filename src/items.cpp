@@ -5,6 +5,7 @@
 
 #include "items.h"
 
+#include "configmanager.h"
 #include "movement.h"
 #include "pugicast.h"
 #include "weapons.h"
@@ -372,14 +373,25 @@ bool Items::loadFromOtb(const std::string& file)
 		}
 	}
 
+	const bool allowUnsupported = ConfigManager::getBoolean(ConfigManager::ALLOW_UNSUPPORTED_MAP_VERSIONS);
+
 	if (majorVersion == 0xFFFFFFFF) {
 		std::cout << "[Warning - Items::loadFromOtb] items.otb using generic client version." << std::endl;
 	} else if (majorVersion != 3) {
-		std::cout << "Old version detected, a newer version of items.otb is required." << std::endl;
-		return false;
+		if (!allowUnsupported) {
+			std::cout << "Old version detected, a newer version of items.otb is required." << std::endl;
+			return false;
+		}
+		std::cout << "[Warning - Items::loadFromOtb] items.otb major version " << majorVersion
+		          << " is unsupported; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
 	} else if (minorVersion < CLIENT_VERSION_LAST) {
-		std::cout << "A newer version of items.otb is required." << std::endl;
-		return false;
+		if (!allowUnsupported) {
+			std::cout << "A newer version of items.otb is required." << std::endl;
+			return false;
+		}
+		std::cout << "[Warning - Items::loadFromOtb] items.otb minor version " << minorVersion
+		          << " is older than the server's expected " << CLIENT_VERSION_LAST
+		          << "; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
 	}
 
 	for (auto& itemNode : root.children) {
@@ -533,11 +545,29 @@ bool Items::loadFromOtb(const std::string& file)
 			case ITEM_GROUP_CHARGES:
 			case ITEM_GROUP_DEPRECATED:
 				break;
+			case ITEM_GROUP_WEAPON:
+			case ITEM_GROUP_AMMUNITION:
+			case ITEM_GROUP_ARMOR:
+			case ITEM_GROUP_WRITEABLE:
+			case ITEM_GROUP_KEY:
+				// Legacy OTB groups. The modern item type is described by
+				// flags and items.xml; the group itself only affects map loading.
+				iType.type = ITEM_TYPE_NONE;
+				break;
 			case ITEM_GROUP_PODIUM:
 				iType.type = ITEM_TYPE_PODIUM;
 				break;
 			default:
-				return false;
+				if (!allowUnsupported) {
+					return false;
+				}
+				std::cout << "[Warning - Items::loadFromOtb] Unknown item group " << static_cast<int>(itemNode.type)
+				          << " for server ID " << serverId
+				          << "; treating it as ITEM_GROUP_NONE because allowUnsupportedMapVersions is enabled."
+				          << std::endl;
+				iType.group = ITEM_GROUP_NONE;
+				iType.type = ITEM_TYPE_NONE;
+				break;
 		}
 
 		iType.blockSolid = hasBitSet(FLAG_BLOCK_SOLID, flags);

@@ -78,11 +78,15 @@ Container* Item::CreateItemAsContainer(const uint16_t type, uint16_t size)
 	return newItem;
 }
 
-Item* Item::CreateItem(PropStream& propStream)
+Item* Item::CreateItem(PropStream& propStream, uint16_t* outId /*= nullptr*/)
 {
 	uint16_t id;
 	if (!propStream.read<uint16_t>(id)) {
 		return nullptr;
+	}
+
+	if (outId) {
+		*outId = id;
 	}
 
 	switch (id) {

@@ -89,6 +89,11 @@ mysqlSock = ""
 offlineMode = false
 sqliteDatabase = "data/offline.sqlite"
 
+-- allowUnsupportedMapVersions bypasses the OTBM item-version guardrails so
+-- older maps can be loaded for compatibility testing. Offline mode enables it
+-- automatically; leave it false on public servers.
+allowUnsupportedMapVersions = false
+
 -- Misc.
 -- NOTE: classicAttackSpeed set to true makes players constantly attack at regular
 -- intervals regardless of other actions such as item (potion) use. This setting
