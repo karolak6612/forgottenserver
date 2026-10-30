@@ -194,3 +194,4 @@ config.lua
 ready*.json
 runtime-*.json
 server.pid
+.opencode/
