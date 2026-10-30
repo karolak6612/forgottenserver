@@ -127,7 +127,7 @@ g_settings.set('client-version', config.protocol)
 g_settings.set('httpLogin', true)
 g_settings.set('account', encryptedAccount)
 g_settings.set('password', encryptedPassword)
-g_settings.set('autologin', true)
+g_settings.set('autologin', false)
 
 local servers = g_settings.getNode('ServerList') or {}
 servers[config.host] = {
@@ -136,7 +136,7 @@ servers[config.host] = {
     httpLogin = true,
     account = encryptedAccount,
     password = encryptedPassword,
-    autologin = true,
+    autologin = false,
 }
 g_settings.setNode('ServerList', servers)
 g_settings.save()
