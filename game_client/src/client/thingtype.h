@@ -199,27 +199,6 @@ public:
 
     std::string getName() { return m_name; }
     std::string getDescription() { return m_description; }
-    void setName(std::string name) { m_name = std::move(name); }
-    void setDescription(std::string description) { m_description = std::move(description); }
-
-    // Keep the modern metadata/flags and replace only the sprite layout with a
-    // legacy DAT thing type.
-    void copySpriteDataFrom(const ThingType& other)
-    {
-        m_size = other.m_size;
-        m_displacement = other.m_displacement;
-        m_opaque = other.m_opaque;
-        m_animationPhases = other.m_animationPhases;
-        m_realSize = other.m_realSize;
-        m_numPatternX = other.m_numPatternX;
-        m_numPatternY = other.m_numPatternY;
-        m_numPatternZ = other.m_numPatternZ;
-        m_layers = other.m_layers;
-        m_exactHeight = other.m_exactHeight;
-        m_spritesIndex = other.m_spritesIndex;
-        m_textureData.clear();
-        m_textureData.resize(m_animationPhases);
-    }
 
 private:
     static ThingFlagAttr thingAttrToThingFlagAttr(ThingAttr attr);

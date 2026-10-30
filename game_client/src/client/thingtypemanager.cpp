@@ -94,7 +94,6 @@ bool ThingTypeManager::loadDat(std::string file)
     m_datLoaded = false;
     m_datSignature = 0;
     m_contentRevision = 0;
-    m_legacyMapping.clear();
     try {
         file = g_resources.guessFilePath(file, "dat");
 
@@ -104,8 +103,7 @@ bool ThingTypeManager::loadDat(std::string file)
         m_datSignature = fin->getU32();
         m_contentRevision = static_cast<uint16_t>(m_datSignature);
 
-        const bool hybrid = g_game.getFeature(Otc::GameLoadSprInsteadProtobuf);
-        auto* loadedTypes = hybrid ? &m_legacyThingTypes : &m_thingTypes;
+        auto* loadedTypes = &m_thingTypes;
 
         for (auto& thingType : *loadedTypes) {
             const int count = fin->getU16() + 1;
@@ -148,62 +146,6 @@ bool ThingTypeManager::loadDat(std::string file)
         return true;
     } catch (const stdext::exception& e) {
         g_logger.error("Failed to read dat '{}': {}'", file, e.what());
-        return false;
-    }
-}
-
-bool ThingTypeManager::loadLegacyMapping(const std::string& file)
-{
-    m_legacyMapping.clear();
-    try {
-        const auto contents = g_resources.readFileContents(g_resources.resolvePath(file));
-        const auto document = nlohmann::json::parse(contents);
-
-        const auto loadCategory = [&](const char* key, const ThingCategory category) {
-            const auto it = document.find(key);
-            if (it == document.end() || !it->is_object()) {
-                return;
-            }
-            for (auto entry = it->begin(); entry != it->end(); ++entry) {
-                try {
-                    const auto clientId = std::stoi(entry.key());
-                    const auto legacyId = entry.value().get<int>();
-                    if (clientId > 0 && clientId <= std::numeric_limits<uint16_t>::max() &&
-                        legacyId > 0 && legacyId <= std::numeric_limits<uint16_t>::max()) {
-                        m_legacyMapping[(static_cast<uint32_t>(category) << 16) | static_cast<uint16_t>(clientId)] =
-                            static_cast<uint16_t>(legacyId);
-                    }
-                } catch (const std::exception&) {
-                    g_logger.warning("Ignoring invalid legacy mapping entry '{}' for {}.", entry.key(), key);
-                }
-            }
-        };
-
-        loadCategory("items", ThingCategoryItem);
-        loadCategory("outfits", ThingCategoryCreature);
-        loadCategory("effects", ThingCategoryEffect);
-        loadCategory("missiles", ThingCategoryMissile);
-
-        const auto loadPlaceholder = [&](const char* key, const ThingCategory category) {
-            const auto it = document.find(key);
-            if (it == document.end() || !it->is_number_integer()) {
-                return;
-            }
-            const auto id = it->get<int>();
-            const auto& types = m_thingTypes[category];
-            if (id > 0 && static_cast<size_t>(id) < types.size() && types[id] && !types[id]->isNull()) {
-                m_placeholderIds[category] = static_cast<uint16_t>(id);
-            }
-        };
-        loadPlaceholder("placeholderItem", ThingCategoryItem);
-        loadPlaceholder("placeholderOutfit", ThingCategoryCreature);
-        loadPlaceholder("placeholderEffect", ThingCategoryEffect);
-        loadPlaceholder("placeholderMissile", ThingCategoryMissile);
-
-        g_logger.info("Loaded legacy mapping '{}' ({} entries).", file, m_legacyMapping.size());
-        return true;
-    } catch (const std::exception& e) {
-        g_logger.error("Failed to load legacy mapping '{}': {}", file, e.what());
         return false;
     }
 }
@@ -314,72 +256,9 @@ bool ThingTypeManager::loadAppearances(const std::string& file)
             m_datLoaded = true;
             m_proficiencyThingsCacheDirty = true;
         } else {
-            std::stringstream datFileStream;
-            auto appearancesLib = appearances::Appearances();
-            g_resources.readFileStream(
-                g_resources.resolvePath(g_resources.guessFilePath(file + "appearances", "dat")), datFileStream);
-            if (!appearancesLib.ParseFromIstream(&datFileStream)) {
-                throw stdext::exception("Couldn't parse appearances.dat.");
-            }
-
-            size_t missingSprites = 0;
-            for (int category = ThingCategoryItem; category < ThingLastCategory; ++category) {
-                const google::protobuf::RepeatedPtrField<appearances::Appearance>* appearances = nullptr;
-                switch (category) {
-                    case ThingCategoryItem: appearances = &appearancesLib.object(); break;
-                    case ThingCategoryCreature: appearances = &appearancesLib.outfit(); break;
-                    case ThingCategoryEffect: appearances = &appearancesLib.effect(); break;
-                    case ThingCategoryMissile: appearances = &appearancesLib.missile(); break;
-                    default: return false;
-                }
-
-                uint32_t lastAppearanceId = 0;
-                for (const auto& appearance : *appearances) {
-                    lastAppearanceId = std::max<uint32_t>(lastAppearanceId, appearance.id());
-                }
-
-                auto& target = m_thingTypes[category];
-                target.clear();
-                target.resize(lastAppearanceId + 1, m_nullThingType);
-
-                const auto& legacyTypes = m_legacyThingTypes[category];
-                const uint16_t placeholderId = m_placeholderIds[category];
-                for (const auto& appearance : *appearances) {
-                    const uint16_t id = appearance.id();
-                    auto type = std::make_shared<ThingType>();
-                    type->unserializeAppearance(id, static_cast<ThingCategory>(category), appearance);
-
-                    uint16_t legacyId = id;
-                    const uint32_t key = (static_cast<uint32_t>(category) << 16) | id;
-                    if (const auto it = m_legacyMapping.find(key); it != m_legacyMapping.end()) {
-                        legacyId = it->second;
-                    }
-
-                    const ThingTypePtr* source = nullptr;
-                    if (legacyId < legacyTypes.size() && legacyTypes[legacyId] && !legacyTypes[legacyId]->isNull()) {
-                        source = &legacyTypes[legacyId];
-                    } else if (placeholderId < legacyTypes.size() && legacyTypes[placeholderId] &&
-                               !legacyTypes[placeholderId]->isNull()) {
-                        source = &legacyTypes[placeholderId];
-                    }
-
-                    if (source) {
-                        type->copySpriteDataFrom(**source);
-                    } else {
-                        ++missingSprites;
-                    }
-                    target[id] = type;
-                }
-            }
-
-            m_legacyMapping.clear();
-            m_reportedMissingThings.clear();
-            m_datLoaded = true;
-            m_proficiencyThingsCacheDirty = true;
-            if (missingSprites > 0) {
-                g_logger.warning("{} modern appearance IDs have no legacy sprite source; placeholders were not available.",
-                                 missingSprites);
-            }
+            // Native legacy DAT mode: the DAT own IDs are the source of truth.
+            // Do not mix 13.10 appearance metadata into a legacy ID space.
+            g_logger.debug("Skipping modern appearance metadata for native DAT mode.");
         }
         return true;
     } catch (const std::exception& e) {
@@ -523,18 +402,6 @@ const ThingTypeList& ThingTypeManager::getThingTypes(const ThingCategory categor
 }
 
 namespace {
-uint16_t resolveThingId(const uint16_t id, const ThingCategory category,
-                        const std::unordered_map<uint32_t, uint16_t>& mapping)
-{
-    if (id == 0 || category >= ThingLastCategory) {
-        return 0;
-    }
-
-    const uint32_t key = (static_cast<uint32_t>(category) << 16) | id;
-    const auto it = mapping.find(key);
-    return it != mapping.end() ? it->second : id;
-}
-
 void reportMissingThing(const uint16_t id, const ThingCategory category, const uint16_t placeholder,
                         std::unordered_set<uint32_t>& reported)
 {
@@ -553,9 +420,8 @@ const ThingTypePtr& ThingTypeManager::getThingType(const uint16_t id, const Thin
     }
 
     const auto& types = m_thingTypes[category];
-    const uint16_t resolved = resolveThingId(id, category, m_legacyMapping);
-    if (resolved < types.size() && types[resolved] && !types[resolved]->isNull()) {
-        return types[resolved];
+    if (id < types.size() && types[id] && !types[id]->isNull()) {
+        return types[id];
     }
 
     const uint16_t placeholder = m_placeholderIds[category];
@@ -573,9 +439,8 @@ ThingType* ThingTypeManager::getRawThingType(uint16_t id, ThingCategory category
     }
 
     const auto& types = m_thingTypes[category];
-    const uint16_t resolved = resolveThingId(id, category, m_legacyMapping);
-    if (resolved < types.size() && types[resolved] && !types[resolved]->isNull()) {
-        return types[resolved].get();
+    if (id < types.size() && types[id] && !types[id]->isNull()) {
+        return types[id].get();
     }
 
     const uint16_t placeholder = m_placeholderIds[category];

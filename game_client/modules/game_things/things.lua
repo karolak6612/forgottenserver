@@ -113,25 +113,10 @@ local function load(version)
             g_logger.error(message)
         end
 
-        local mappingPath = string.format('/data/things/%d/mapping.json', assetVersion)
-        if g_resources.fileExists(mappingPath) and not g_things.loadLegacyMapping(mappingPath) then
-            g_logger.warning(string.format('[game_things.load()] Could not load %s', mappingPath))
-        end
-
-        if version >= 1281 then
-            -- Modern metadata (names, flags, market data) stays on the 13.10
-            -- client ID space; only the sprite source comes from the legacy pack.
-            local metadataPath = resolvepath(string.format('/data/things/%d/', version))
-            if not g_things.loadAppearances(metadataPath) then
-                g_logger.warning(string.format(
-                    "[game_things.load()] Couldn't load /data/things/%d/appearances.dat, possible packets error.", version))
-            end
-            local staticDataPath = resolvepath(string.format('/data/things/%d/', version))
-            if not g_things.loadStaticData(staticDataPath) then
-                g_logger.warning(string.format(
-                    "[game_things.load()] Couldn't load /data/things/%d/staticdata.dat", version))
-            end
-        end
+        -- Native legacy mode: the server uses the matching items.otb and map,
+        -- so the DAT's own client IDs are the IDs sent by the server. Do not
+        -- apply 13.10 appearance metadata or a 13.10-ID mapping here.
+        g_logger.info(string.format('Using native legacy DAT %d', assetVersion))
     end
 
     loaded = #errorList == 0

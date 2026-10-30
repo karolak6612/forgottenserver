@@ -80,7 +80,6 @@ void Client::registerLuaFunctions()
     g_lua.bindSingletonFunction("g_things", "loadStaticData", &ThingTypeManager::loadStaticData, &g_things);
     g_lua.bindSingletonFunction("g_things", "resolveProficienciesFile", &ThingTypeManager::resolveProficienciesFile, &g_things);
     g_lua.bindSingletonFunction("g_things", "loadDat", &ThingTypeManager::loadDat, &g_things);
-    g_lua.bindSingletonFunction("g_things", "loadLegacyMapping", &ThingTypeManager::loadLegacyMapping, &g_things);
     g_lua.bindSingletonFunction("g_things", "loadOtml", &ThingTypeManager::loadOtml, &g_things);
     g_lua.bindSingletonFunction("g_things", "isDatLoaded", &ThingTypeManager::isDatLoaded, &g_things);
     g_lua.bindSingletonFunction("g_things", "getDatSignature", &ThingTypeManager::getDatSignature, &g_things);
