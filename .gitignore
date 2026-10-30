@@ -195,3 +195,4 @@ ready*.json
 runtime-*.json
 server.pid
 .opencode/
+game_client/
