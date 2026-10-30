@@ -138,6 +138,33 @@ Automated client smoke test, with the matching server profile already running:
 tools\client_smoke_test.ps1 -AssetVersion 1098
 ```
 
+### Supported asset families
+
+The DAT loader has no signature whitelist; it selects the layout with ranged
+thresholds. `game_client/data/asset-families.json` maps all 151 client versions
+the OTClient advertises to their layout family:
+
+| Layout family | Versions | Locally tested |
+| --- | --- | --- |
+| 740 | 740–750 | 7.40 |
+| 755 | 755–772 | – |
+| 780 | 780–857 | 8.00 |
+| 860 | 860–986 | 8.60 |
+| 1000 | 1000–1100 | 10.98 |
+| 1281 (appearances) | 1281–1525 | 13.10 (default) |
+
+"Supported" here means the DAT layout is understood. To actually run version X,
+install that exact version's `data/things/X/Tibia.dat` and `Tibia.spr` — the
+pair must match, and no cross-version ID mapping is used. The client logs
+`Asset version X: layout family Y` and warns with the installed packs when the
+folder is missing.
+
+Regenerate the manifest with:
+
+```powershell
+python tools\generate_asset_families.py
+```
+
 Normal manual launches have no `--autologin` and never auto-login, auto-select a
 character, or exit. Tested native versions: 10.98, 8.60, 8.00, 7.40.
 
