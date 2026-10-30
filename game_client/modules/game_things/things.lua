@@ -41,11 +41,27 @@ local function tryLoadDatWithFallbacks(datPath)
     return false
 end
 
+local function getAssetVersion(protocolVersion)
+    local configured = g_settings.getInteger('asset-version')
+    if configured and configured > 0 then
+        return configured
+    end
+    return protocolVersion
+end
+
 local function load(version)
     local errorList = {}
+    local assetVersion = getAssetVersion(version)
+    local useLegacyAssets = assetVersion < 1281
 
-    if version >= 1281 and not g_game.getFeature(GameLoadSprInsteadProtobuf) then
-        local filePath = resolvepath(string.format('/data/things/%d/', version))
+    if useLegacyAssets then
+        g_game.enableFeature(GameLoadSprInsteadProtobuf)
+    else
+        g_game.disableFeature(GameLoadSprInsteadProtobuf)
+    end
+
+    if not useLegacyAssets then
+        local filePath = resolvepath(string.format('/data/things/%d/', assetVersion))
         if not g_things.loadAppearances(filePath) then
             errorList[#errorList + 1] = "Couldn't load assets"
         end
@@ -54,7 +70,7 @@ local function load(version)
         end
         if g_game.getFeature(GameProficiency) and not g_things.resolveProficienciesFile(filePath) then
             g_logger.warning(string.format(
-                    "[game_things.load()] Couldn't load /data/things/%d/proficiencies-<hash>.json", version))
+                    "[game_things.load()] Couldn't load /data/things/%d/proficiencies-<hash>.json", assetVersion))
         end
     else
         local datPath, sprPath
@@ -62,8 +78,8 @@ local function load(version)
             datPath = resolvepath('/data/things/' .. filename)
             sprPath = resolvepath('/data/things/' .. filename)
         else
-            datPath = resolvepath('/data/things/' .. version .. '/Tibia')
-            sprPath = resolvepath('/data/things/' .. version .. '/Tibia')
+            datPath = resolvepath('/data/things/' .. assetVersion .. '/Tibia')
+            sprPath = resolvepath('/data/things/' .. assetVersion .. '/Tibia')
         end
 
         g_logger.setLevel(5)
@@ -75,11 +91,19 @@ local function load(version)
         if not g_sprites.loadSpr(sprPath) then
             errorList[#errorList + 1] = tr('Unable to load spr file, please place a valid spr in \'%s.spr\'', sprPath)
         end
-        if g_game.getFeature(GameLoadSprInsteadProtobuf) and version >= 1281 then
-            local staticPath = resolvepath(string.format('/data/things/%d/appearances', version))
-            if not g_things.loadAppearances(staticPath) then
+
+        if version >= 1281 then
+            -- Modern metadata (names, flags, market data) stays on the 13.10
+            -- client ID space; only the sprite source comes from the legacy pack.
+            local metadataPath = resolvepath(string.format('/data/things/%d/', version))
+            if not g_things.loadAppearances(metadataPath) then
                 g_logger.warning(string.format(
                     "[game_things.load()] Couldn't load /data/things/%d/appearances.dat, possible packets error.", version))
+            end
+            local staticDataPath = resolvepath(string.format('/data/things/%d/', version))
+            if not g_things.loadStaticData(staticDataPath) then
+                g_logger.warning(string.format(
+                    "[game_things.load()] Couldn't load /data/things/%d/staticdata.dat", version))
             end
         end
     end
@@ -90,7 +114,7 @@ local function load(version)
         -- sound files are optional, this means that failing to load them
         -- will not block logging into game
         if g_sounds then
-            g_sounds.loadClientFiles(resolvepath(string.format('/data/sounds/%d/', version)))
+            g_sounds.loadClientFiles(resolvepath(string.format('/data/sounds/%d/', assetVersion)))
         end
         return
     end

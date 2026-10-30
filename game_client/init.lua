@@ -9,7 +9,9 @@ Services = {
     --createAccount = "http://localhost/clientcreateaccount.php", --./client_entergame -- createAccount.lua
     --getCoinsUrl = "http://localhost/?subtopic=shop&step=terms", --./game_market
     clientAssets = {
-        enabled = true,
+        -- Offline testing uses preinstalled assets under data/things/<version>/.
+        -- Re-enable this only when you want the online asset downloader.
+        enabled = false,
         repository = "dudantas/tibia-client",
         installSounds = true,
         strictManifestSha256 = true,
@@ -73,9 +75,9 @@ if ENABLE_SERVERS then
         -- @field httpLogin Enables HTTP-based login on the server
         -- @field useAuthenticator Enables additional authentication layer
         --
-        ["http://127.0.0.1/login.php"] = {
-            port = 80,
-            protocol = 1525,
+        ["127.0.0.1"] = {
+            port = 8080,
+            protocol = 1310,
             httpLogin = true,
             useAuthenticator = false
         },

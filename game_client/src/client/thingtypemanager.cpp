@@ -236,15 +236,24 @@ bool ThingTypeManager::loadAppearances(const std::string& file)
         } else {
             std::stringstream datFileStream;
             auto appearancesLib = appearances::Appearances();
-            g_resources.readFileStream(g_resources.resolvePath(g_resources.guessFilePath(file, "dat")), datFileStream);
+            g_resources.readFileStream(
+                g_resources.resolvePath(g_resources.guessFilePath(file + "appearances", "dat")), datFileStream);
             if (!appearancesLib.ParseFromIstream(&datFileStream)) {
                 throw stdext::exception("Couldn't parse appearances.dat.");
             }
+
+            auto& itemTypes = m_thingTypes[ThingCategoryItem];
+            size_t skipped = 0;
             for (const auto& appearance : appearancesLib.object()) {
                 const uint16_t id = appearance.id();
-                if (auto* type = getRawThingType(id, ThingCategoryItem)) {
-                    type->applyAppearanceFlags(appearance.flags());
+                if (id >= itemTypes.size() || !itemTypes[id] || itemTypes[id]->isNull()) {
+                    ++skipped;
+                    continue;
                 }
+                itemTypes[id]->applyAppearanceFlags(appearance.flags());
+            }
+            if (skipped > 0) {
+                g_logger.debug("Skipped {} modern appearance IDs not present in the legacy DAT.", skipped);
             }
         }
         return true;
