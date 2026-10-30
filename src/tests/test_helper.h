@@ -8,9 +8,8 @@
 #include "../database.h"
 #include "../databasemanager.h"
 
-#include <fmt/format.h>
-
 #include <filesystem>
+#include <fmt/format.h>
 #include <string>
 
 #ifdef _WIN32

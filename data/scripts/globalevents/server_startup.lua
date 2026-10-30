@@ -1,7 +1,7 @@
 local event = GlobalEvent("ServerStartup")
 
 function event.onStartup()
-	db.query("TRUNCATE TABLE `players_online`")
+	db.query("DELETE FROM `players_online`")
 	db.asyncQuery("DELETE FROM `guild_wars` WHERE `status` = 0")
 	db.asyncQuery("DELETE FROM `players` WHERE `deletion` != 0 AND `deletion` < " .. os.time())
 	db.asyncQuery("DELETE FROM `ip_bans` WHERE `expires_at` != 0 AND `expires_at` <= " .. os.time())
@@ -38,7 +38,7 @@ function event.onStartup()
 	end
 
 	-- store towns in database
-	db.query("TRUNCATE TABLE `towns`")
+	db.query("DELETE FROM `towns`")
 	for i, town in ipairs(Game.getTowns()) do
 		local position = town:getTemplePosition()
 		db.query("INSERT INTO `towns` (`id`, `name`, `posx`, `posy`, `posz`) VALUES (" .. town:getId() .. ", " .. db.escapeString(town:getName()) .. ", " .. position.x .. ", " .. position.y .. ", " .. position.z .. ")")

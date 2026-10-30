@@ -3,6 +3,7 @@
 #include "../otpch.h"
 
 #include "../databasemanager.h"
+#include "../databasetasks.h"
 #include "../offline.h"
 #include "../tests/test_helper.h"
 #include "../tools.h"
@@ -34,8 +35,8 @@ BOOST_FIXTURE_TEST_CASE(sqlite_basic_queries_and_escaping, SQLiteDatabaseFixture
 	    "INSERT INTO `accounts` (`name`, `email`, `password`) VALUES ('sqlite-test', 'sqlite@example.com', "
 	    "SHA1('secret'))"));
 
-	DBResult_ptr result =
-	    db.storeQuery("SELECT `id`, UNHEX(`password`) AS `password` FROM `accounts` WHERE `email` = 'sqlite@example.com'");
+	DBResult_ptr result = db.storeQuery(
+	    "SELECT `id`, UNHEX(`password`) AS `password` FROM `accounts` WHERE `email` = 'sqlite@example.com'");
 	BOOST_REQUIRE(result);
 	BOOST_TEST(result->getString("password") == transformToSHA1("secret"));
 	BOOST_TEST(result->getNumber<uint64_t>("id") > 0);
@@ -58,16 +59,14 @@ BOOST_FIXTURE_TEST_CASE(sqlite_transactions, SQLiteDatabaseFixture)
 	{
 		DBTransaction transaction;
 		BOOST_REQUIRE(transaction.begin());
-		BOOST_TEST(db.executeQuery(
-		    "INSERT INTO `server_config` (`config`, `value`) VALUES ('committed-key', 'yes')"));
+		BOOST_TEST(db.executeQuery("INSERT INTO `server_config` (`config`, `value`) VALUES ('committed-key', 'yes')"));
 		BOOST_TEST(transaction.commit());
 	}
 
 	{
 		DBTransaction transaction;
 		BOOST_REQUIRE(transaction.begin());
-		BOOST_TEST(db.executeQuery(
-		    "INSERT INTO `server_config` (`config`, `value`) VALUES ('rolled-back-key', 'no')"));
+		BOOST_TEST(db.executeQuery("INSERT INTO `server_config` (`config`, `value`) VALUES ('rolled-back-key', 'no')"));
 		// Destructor rolls this transaction back.
 	}
 
@@ -86,13 +85,32 @@ BOOST_FIXTURE_TEST_CASE(sqlite_blob_roundtrip, SQLiteDatabaseFixture)
 	const auto playerId = db.getLastInsertId();
 
 	const std::string blob{"\0\1\2\3", 4};
-	BOOST_TEST(db.executeQuery(fmt::format(
-	    "INSERT INTO `player_items` (`player_id`, `pid`, `sid`, `itemtype`, `count`, `attributes`) VALUES "
-	    "({:d}, 0, 1, 1, 1, {})",
-	    playerId, db.escapeBlob(blob))));
+	BOOST_TEST(db.executeQuery(
+	    fmt::format("INSERT INTO `player_items` (`player_id`, `pid`, `sid`, `itemtype`, `count`, `attributes`) VALUES "
+	                "({:d}, 0, 1, 1, 1, {})",
+	                playerId, db.escapeBlob(blob))));
 
 	DBResult_ptr result =
 	    db.storeQuery(fmt::format("SELECT `attributes` FROM `player_items` WHERE `player_id` = {:d}", playerId));
 	BOOST_REQUIRE(result);
 	BOOST_TEST(result->getString("attributes") == std::string_view{blob});
+}
+
+BOOST_FIXTURE_TEST_CASE(sqlite_async_database_task, SQLiteDatabaseFixture)
+{
+	DatabaseTasks tasks;
+	tasks.start();
+	tasks.addTask("INSERT INTO `server_config` (`config`, `value`) VALUES ('async-key', 'yes')");
+
+	bool found = false;
+	for (int attempt = 0; attempt < 200 && !found; ++attempt) {
+		found = static_cast<bool>(db.storeQuery("SELECT 1 FROM `server_config` WHERE `config` = 'async-key'"));
+		if (!found) {
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+	}
+
+	tasks.shutdown();
+	tasks.join();
+	BOOST_TEST(found);
 }

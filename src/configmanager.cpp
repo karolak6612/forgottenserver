@@ -211,9 +211,8 @@ bool ConfigManager::load()
 			integer[GAME_PORT] = getGlobalNumber(L, "gameProtocolPort", 7172);
 		}
 
-		integer[STATUS_PORT] = integer[STATUS_PORT] == 0
-		                            ? getGlobalNumber(L, "statusProtocolPort", 7171)
-		                            : integer[STATUS_PORT];
+		integer[STATUS_PORT] =
+		    integer[STATUS_PORT] == 0 ? getGlobalNumber(L, "statusProtocolPort", 7171) : integer[STATUS_PORT];
 		integer[HTTP_PORT] = integer[HTTP_PORT] == 0 ? getGlobalNumber(L, "httpPort", 8080) : integer[HTTP_PORT];
 		integer[HTTP_WORKERS] = getGlobalNumber(L, "httpWorkers", 1);
 

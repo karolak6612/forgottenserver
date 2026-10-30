@@ -50,16 +50,16 @@ std::pair<status, json::value> tfs::http::handle_login(const json::object& body,
 	}
 
 	thread_local auto& db = Database::getInstance();
-	auto result = db.storeQuery(fmt::format(
-	    "SELECT `id`, UNHEX(`password`) AS `password`, `secret`, `premium_ends_at` FROM `accounts` WHERE `email` = {:s}",
-	    db.escapeString(emailField->get_string())));
+	auto result = db.storeQuery(
+	    fmt::format("SELECT `id`, `password`, `secret`, `premium_ends_at` FROM `accounts` WHERE `email` = {:s}",
+	                db.escapeString(emailField->get_string())));
 	if (!result) {
 		return make_error_response(
 		    {.code = 3, .message = "Tibia account email address or Tibia password is not correct."});
 	}
 
 	auto password = result->getString("password");
-	if (password != transformToSHA1(passwordField->get_string())) {
+	if (password != transformToSHA1Hex(passwordField->get_string())) {
 		return make_error_response(
 		    {.code = 3, .message = "Tibia account email address or Tibia password is not correct."});
 	}

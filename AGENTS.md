@@ -35,3 +35,12 @@ The Forgotten Server (TFS) is a C++23 MMORPG server emulator. The C++ engine is 
 
 - CI pins clang-format 19.1.7 and checks only `src/*.{cpp,h}` (not `src/http`). Use that version to avoid unrelated diffs. The CMake `format` target hardcodes `/usr/bin/clang-format`, so it does not work on Windows.
 - Lua changes are syntax-checked with Lua 5.4 (`luac -p`), must be clean under `luaformatter` (CI rewrites all `.lua` files and fails on any diff), and luacheck is advisory only. XML files are checked with `xmllint --noout`.
+
+## Offline SQLite mode
+
+- The self-contained build is described in `OFFLINE_SERVER_PLAN.md` and `README-OFFLINE.md`.
+- Use the `offline` / `offline-tests` presets. They select SQLite, disable MySQL, and use LuaJIT (the datapack is not Lua 5.5-compatible).
+- `tfs --offline` forces loopback binding, creates `data/offline.sqlite` on first run, and seeds account `1/1` plus five characters.
+- Keep `schema.sql` and `schema_sqlite.sql` in sync; `python tools/check_schema_parity.py` checks this.
+- SQLite runs `schema_sqlite.sql`; never run the MySQL migrations in `data/migrations` against it.
+- The default `vcpkg` preset still builds the MySQL backend; do not break it when changing the database layer.

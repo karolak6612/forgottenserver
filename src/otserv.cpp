@@ -68,6 +68,9 @@ void mainLoader(ServiceManager* services)
 	printServerVersion();
 
 	// check if config.lua or config.lua.dist exist
+	if (getString(ConfigManager::CONFIG_FILE).empty()) {
+		ConfigManager::setString(ConfigManager::CONFIG_FILE, "config.lua");
+	}
 	const std::string& configFile = getString(ConfigManager::CONFIG_FILE);
 	std::ifstream c_test("./" + configFile);
 	if (!c_test.is_open()) {

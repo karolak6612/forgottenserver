@@ -74,6 +74,9 @@ cmake --preset offline
 cmake --build --preset offline --config RelWithDebInfo
 ```
 
+The offline preset uses LuaJIT, matching the release and Docker builds and
+avoiding Lua 5.5 incompatibilities in the datapack.
+
 For tests:
 
 ```text

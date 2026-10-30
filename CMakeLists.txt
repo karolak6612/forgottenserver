@@ -172,7 +172,10 @@ target_precompile_headers(tfs PUBLIC src/otpch.h)
 
 if (USE_SQLITE)
     install(TARGETS tfs RUNTIME DESTINATION .)
-    install(DIRECTORY data DESTINATION .)
+    install(DIRECTORY "$<TARGET_FILE_DIR:tfs>/" DESTINATION .
+        FILES_MATCHING PATTERN "*.dll")
+    install(DIRECTORY data DESTINATION .
+        PATTERN "*.sqlite*" EXCLUDE)
     install(FILES config.lua.dist DESTINATION . RENAME config.lua)
     install(FILES key.pem LICENSE README-OFFLINE.md schema_sqlite.sql DESTINATION .)
 

@@ -5,7 +5,11 @@
       "name": "default",
       "description": "Generate Ninja project files",
       "generator": "Ninja Multi-Config",
-      "binaryDir": "${sourceDir}/build"
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "USE_SQLITE": "OFF",
+        "USE_MYSQL": "ON"
+      }
     },
     {
       "name": "vcpkg",
@@ -13,7 +17,11 @@
         "default"
       ],
       "description": "Configure with vcpkg toolchain and generate Ninja project files",
-      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "USE_SQLITE": "OFF",
+        "USE_MYSQL": "ON"
+      }
     },
     {
       "name": "offline",
@@ -24,6 +32,7 @@
       "cacheVariables": {
         "USE_SQLITE": "ON",
         "USE_MYSQL": "OFF",
+        "USE_LUAJIT": "ON",
         "BUILD_TESTING": "OFF"
       }
     },

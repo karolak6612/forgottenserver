@@ -9,6 +9,7 @@
 #include "database.h"
 #include "databasemanager.h"
 #include "game.h"
+#include "tools.h"
 #include "town.h"
 
 #include <filesystem>
@@ -106,9 +107,11 @@ bool seed()
 	Database& db = Database::getInstance();
 
 	if (!db.storeQuery("SELECT `id` FROM `accounts` WHERE `id` = 1")) {
-		if (!db.executeQuery(
+		const std::string password = transformToSHA1Hex("1");
+		if (!db.executeQuery(fmt::format(
 		        "INSERT INTO `accounts` (`id`, `name`, `password`, `secret`, `type`, `premium_ends_at`, `email`, "
-		        "`creation`) VALUES (1, '1', SHA1('1'), NULL, 1, 0, '1', 0)")) {
+		        "`creation`) VALUES (1, '1', {:s}, NULL, 1, 0, '1', 0)",
+		        db.escapeString(password)))) {
 			std::cout << "[Error - Offline] Unable to seed the demo account." << std::endl;
 			return false;
 		}
@@ -158,6 +161,8 @@ void writeReadyFile()
 	const int32_t httpPort = getNumber(ConfigManager::HTTP_PORT);
 
 	std::cout << "TFS_READY game=" << gamePort << " status=" << statusPort << " http=" << httpPort << std::endl;
+
+	writePid();
 
 	if (readyFile.empty()) {
 		return;

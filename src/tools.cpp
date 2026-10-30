@@ -89,6 +89,20 @@ std::string transformToSHA1(std::string_view input)
 	return digest;
 }
 
+std::string transformToSHA1Hex(std::string_view input)
+{
+	const std::string digest = transformToSHA1(input);
+	static constexpr char digits[] = "0123456789abcdef";
+
+	std::string hex;
+	hex.reserve(digest.size() * 2);
+	for (unsigned char c : digest) {
+		hex.push_back(digits[c >> 4]);
+		hex.push_back(digits[c & 0x0F]);
+	}
+	return hex;
+}
+
 std::string hmac(std::string_view algorithm, std::string_view key, std::string_view message)
 {
 	std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx{EVP_MD_CTX_new(), EVP_MD_CTX_free};

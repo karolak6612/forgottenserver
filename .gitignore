@@ -19,6 +19,7 @@
 [Rr]elease/
 x64/
 build/
+build-*/
 [Bb]in/
 [Oo]bj/
 cmake-build-*/
@@ -188,3 +189,8 @@ config.lua
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
+
+# Offline runtime artifacts
+ready*.json
+runtime-*.json
+server.pid

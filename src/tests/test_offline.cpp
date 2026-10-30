@@ -7,7 +7,6 @@
 #include "../tests/test_helper.h"
 
 #include <boost/test/unit_test.hpp>
-
 #include <fstream>
 
 struct OfflineFixture

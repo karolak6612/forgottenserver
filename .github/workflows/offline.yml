@@ -1,0 +1,87 @@
+name: Offline SQLite
+
+on:
+  push:
+    branches:
+      - master
+      - v*
+    paths:
+      - .github/workflows/offline.yml
+      - CMakeLists.txt
+      - CMakePresets.json
+      - vcpkg.json
+      - schema.sql
+      - schema_sqlite.sql
+      - src/**
+      - data/**
+      - tools/**
+  pull_request:
+    paths:
+      - .github/workflows/offline.yml
+      - CMakeLists.txt
+      - CMakePresets.json
+      - vcpkg.json
+      - schema.sql
+      - schema_sqlite.sql
+      - src/**
+      - data/**
+      - tools/**
+
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    env:
+      CXX: g++-14
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get latest CMake
+        uses: lukka/get-cmake@latest
+
+      - name: Run vcpkg
+        uses: lukka/run-vcpkg@v11
+
+      - name: Check schema parity
+        run: python3 tools/check_schema_parity.py
+
+      - name: Configure offline build
+        run: cmake --preset offline-tests
+
+      - name: Build offline build
+        run: cmake --build --preset offline-tests --config Debug
+
+      - name: Run tests
+        run: ctest --test-dir build -C Debug --output-on-failure
+
+      - name: Offline server smoke test
+        run: |
+          rm -f ready.json
+          ./build/Debug/tfs --offline --ready-file=ready.json \
+            --game-port=17172 --status-port=17171 --http-port=18080 > server.log 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 120); do
+            if [ -f ready.json ]; then
+              break
+            fi
+            sleep 1
+          done
+
+          test -f ready.json
+          grep -q 'TFS_READY' server.log
+          response=$(curl --fail --silent --show-error \
+            -H 'Content-Type: application/json' \
+            -d '{"type":"login","email":"1","password":"1"}' \
+            http://127.0.0.1:18080/)
+          echo "$response" | grep -q '"name":"Sorcerer"'
+          echo "$response" | grep -q '"name":"Gamemaster"'
+
+          if ss -ltn | grep -E ':(17171|17172|18080)\b' | grep -v '127.0.0.1'; then
+            echo "offline server exposed a non-loopback listener"
+            exit 1
+          fi
+
+          kill -INT "$server_pid"
+          wait "$server_pid"

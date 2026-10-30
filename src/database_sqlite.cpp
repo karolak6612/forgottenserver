@@ -3,16 +3,14 @@
 
 #include "otpch.h"
 
-#include "database.h"
-
 #include "configmanager.h"
+#include "database.h"
 #include "tools.h"
 
 #include <boost/asio/ip/address.hpp>
-#include <sqlite3.h>
-
 #include <cstring>
 #include <filesystem>
+#include <sqlite3.h>
 
 namespace {
 
@@ -260,11 +258,9 @@ public:
 		}
 
 		const int result = sqlite3_open_v2(databasePath.c_str(), &handle,
-		                                   SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX,
-		                                   nullptr);
+		                                   SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nullptr);
 		if (result != SQLITE_OK) {
-			std::cout << "SQLite Error Message: " << (handle ? sqlite3_errmsg(handle) : "unknown error")
-			          << std::endl;
+			std::cout << "SQLite Error Message: " << (handle ? sqlite3_errmsg(handle) : "unknown error") << std::endl;
 			if (handle) {
 				sqlite3_close(handle);
 				handle = nullptr;
@@ -351,12 +347,12 @@ public:
 private:
 	void registerFunctions()
 	{
-		sqlite3_create_function(handle, "INET6_ATON", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr,
-		                        sqliteInet6Aton, nullptr, nullptr);
-		sqlite3_create_function(handle, "INET6_NTOA", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr,
-		                        sqliteInet6Ntoa, nullptr, nullptr);
-		sqlite3_create_function(handle, "UNHEX", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, sqliteUnhex,
+		sqlite3_create_function(handle, "INET6_ATON", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, sqliteInet6Aton,
 		                        nullptr, nullptr);
+		sqlite3_create_function(handle, "INET6_NTOA", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, sqliteInet6Ntoa,
+		                        nullptr, nullptr);
+		sqlite3_create_function(handle, "UNHEX", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, sqliteUnhex, nullptr,
+		                        nullptr);
 		sqlite3_create_function(handle, "SHA1", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, sqliteSha1, nullptr,
 		                        nullptr);
 	}
