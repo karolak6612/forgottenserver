@@ -74,7 +74,7 @@ bool IOMapSerialize::saveHouseItems()
 			saveTile(stream, tile);
 
 			if (auto attributes = stream.getStream(); !attributes.empty()) {
-				if (!stmt.addRow(fmt::format("{:d}, {:s}", house->getId(), db.escapeString(attributes)))) {
+				if (!stmt.addRow(fmt::format("{:d}, {:s}", house->getId(), db.escapeBlob(attributes)))) {
 					return false;
 				}
 				stream.clear();
@@ -378,7 +378,7 @@ bool IOMapSerialize::saveHouse(House* house)
 		saveTile(stream, tile);
 
 		if (auto attributes = stream.getStream(); attributes.size() > 0) {
-			if (!stmt.addRow(fmt::format("{:d}, {:s}", houseId, db.escapeString(attributes)))) {
+			if (!stmt.addRow(fmt::format("{:d}, {:s}", houseId, db.escapeBlob(attributes)))) {
 				return false;
 			}
 			stream.clear();

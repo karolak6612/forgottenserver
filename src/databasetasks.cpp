@@ -9,14 +9,14 @@
 
 extern Dispatcher g_dispatcher;
 
-void DatabaseTasks::start()
-{
-	db.connect();
-	ThreadHolder::start();
-}
+void DatabaseTasks::start() { ThreadHolder::start(); }
 
 void DatabaseTasks::threadMain()
 {
+	if (!db.connect()) {
+		std::cout << "[Error - DatabaseTasks] Failed to connect to database." << std::endl;
+	}
+
 	std::unique_lock<std::mutex> taskLockUnique(taskLock, std::defer_lock);
 	while (getState() != THREAD_STATE_TERMINATED) {
 		taskLockUnique.lock();

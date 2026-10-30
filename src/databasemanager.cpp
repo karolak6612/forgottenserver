@@ -8,9 +8,33 @@
 #include "configmanager.h"
 #include "luascript.h"
 
+#include <fstream>
+#include <sstream>
+
+bool DatabaseManager::createSchema(const std::string& fileName)
+{
+	std::ifstream schemaFile{fileName};
+	if (!schemaFile.is_open()) {
+		std::cout << "[Error - DatabaseManager::createSchema] Unable to open " << fileName << std::endl;
+		return false;
+	}
+
+	std::ostringstream schema;
+	schema << schemaFile.rdbuf();
+	if (schema.str().empty()) {
+		std::cout << "[Error - DatabaseManager::createSchema] " << fileName << " is empty" << std::endl;
+		return false;
+	}
+
+	return Database::getInstance().executeQuery(schema.str());
+}
+
 bool DatabaseManager::optimizeTables()
 {
 	Database& db = Database::getInstance();
+	if (db.isSQLite()) {
+		return true;
+	}
 
 	DBResult_ptr result = db.storeQuery(fmt::format(
 	    "SELECT `TABLE_NAME` FROM `information_schema`.`TABLES` WHERE `TABLE_SCHEMA` = {:s} AND `DATA_FREE` > 0",
@@ -35,6 +59,13 @@ bool DatabaseManager::optimizeTables()
 bool DatabaseManager::tableExists(const std::string& tableName)
 {
 	Database& db = Database::getInstance();
+	if (db.isSQLite()) {
+		return db
+		    .storeQuery(fmt::format("SELECT `name` FROM `sqlite_master` WHERE `type` = 'table' AND `name` = {:s}",
+		                            db.escapeString(tableName)))
+		    .get();
+	}
+
 	return db
 	    .storeQuery(fmt::format(
 	        "SELECT `TABLE_NAME` FROM `information_schema`.`tables` WHERE `TABLE_SCHEMA` = {:s} AND `TABLE_NAME` = {:s} LIMIT 1",
@@ -45,6 +76,10 @@ bool DatabaseManager::tableExists(const std::string& tableName)
 bool DatabaseManager::isDatabaseSetup()
 {
 	Database& db = Database::getInstance();
+	if (db.isSQLite()) {
+		return tableExists("accounts") && tableExists("server_config");
+	}
+
 	return db
 	    .storeQuery(fmt::format("SELECT `TABLE_NAME` FROM `information_schema`.`tables` WHERE `TABLE_SCHEMA` = {:s}",
 	                            db.escapeString(getString(ConfigManager::MYSQL_DB))))
@@ -55,8 +90,13 @@ int32_t DatabaseManager::getDatabaseVersion()
 {
 	if (!tableExists("server_config")) {
 		Database& db = Database::getInstance();
-		db.executeQuery(
-		    "CREATE TABLE `server_config` (`config` VARCHAR(50) NOT NULL, `value` VARCHAR(256) NOT NULL DEFAULT '', UNIQUE(`config`)) ENGINE = InnoDB");
+		if (db.isSQLite()) {
+			db.executeQuery(
+			    "CREATE TABLE IF NOT EXISTS `server_config` (`config` VARCHAR(50) NOT NULL, `value` VARCHAR(256) NOT NULL DEFAULT '', PRIMARY KEY (`config`))");
+		} else {
+			db.executeQuery(
+			    "CREATE TABLE `server_config` (`config` VARCHAR(50) NOT NULL, `value` VARCHAR(256) NOT NULL DEFAULT '', UNIQUE(`config`)) ENGINE = InnoDB");
+		}
 		db.executeQuery("INSERT INTO `server_config` VALUES ('db_version', 0)");
 		return 0;
 	}
@@ -70,6 +110,13 @@ int32_t DatabaseManager::getDatabaseVersion()
 
 void DatabaseManager::updateDatabase()
 {
+	Database& db = Database::getInstance();
+	if (db.isSQLite()) {
+		// The offline SQLite schema is created at the current version. MySQL
+		// migrations contain MySQL-specific DDL and must not run here.
+		return;
+	}
+
 	lua_State* L = luaL_newstate();
 	if (!L) {
 		return;

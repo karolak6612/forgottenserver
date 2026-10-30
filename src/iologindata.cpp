@@ -566,7 +566,7 @@ bool IOLoginData::saveItems(const Player* player, const ItemBlockList& itemList,
 
 		if (!query_insert.addRow(fmt::format("{:d}, {:d}, {:d}, {:d}, {:d}, {:s}", player->getGUID(), pid, runningId,
 		                                     item->getID(), item->getSubType(),
-		                                     db.escapeString(propWriteStream.getStream())))) {
+		                                     db.escapeBlob(propWriteStream.getStream())))) {
 			return false;
 		}
 	}
@@ -605,7 +605,7 @@ bool IOLoginData::saveItems(const Player* player, const ItemBlockList& itemList,
 
 			if (!query_insert.addRow(fmt::format("{:d}, {:d}, {:d}, {:d}, {:d}, {:s}", player->getGUID(), parentId,
 			                                     runningId, item->getID(), item->getSubType(),
-			                                     db.escapeString(propWriteStream.getStream())))) {
+			                                     db.escapeBlob(propWriteStream.getStream())))) {
 				return false;
 			}
 		}
@@ -687,7 +687,7 @@ bool IOLoginData::savePlayer(Player* player)
 		query << "`lastip` = INET6_ATON('" << player->lastIP.to_string() << "'),";
 	}
 
-	query << "`conditions` = " << db.escapeString(propWriteStream.getStream()) << ',';
+	query << "`conditions` = " << db.escapeBlob(propWriteStream.getStream()) << ',';
 
 	if (g_game.getWorldType() != WORLD_TYPE_PVP_ENFORCED) {
 		int64_t skullTime = 0;

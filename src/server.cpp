@@ -21,6 +21,10 @@ struct ConnectBlock
 
 bool acceptConnection(const Connection::Address& clientIP)
 {
+	if (ConfigManager::isOffline() && clientIP.is_loopback()) {
+		return true;
+	}
+
 	static std::recursive_mutex mu;
 	std::lock_guard lock{mu};
 
@@ -57,6 +61,10 @@ bool acceptConnection(const Connection::Address& clientIP)
 
 boost::asio::ip::address getListenAddress()
 {
+	if (ConfigManager::isOffline()) {
+		return boost::asio::ip::make_address("127.0.0.1");
+	}
+
 	if (getBoolean(ConfigManager::BIND_ONLY_GLOBAL_ADDRESS)) {
 		return boost::asio::ip::make_address(getString(ConfigManager::IP));
 	}

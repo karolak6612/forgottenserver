@@ -47,6 +47,7 @@ enum boolean_config_t
 	MANASHIELD_BREAKABLE,
 	CHECK_DUPLICATE_STORAGE_KEYS,
 	MONSTER_OVERSPAWN,
+	OFFLINE_MODE,
 
 	LAST_BOOLEAN_CONFIG /* this must be the last one */
 };
@@ -70,6 +71,7 @@ enum string_config_t
 	DEFAULT_PRIORITY,
 	MAP_AUTHOR,
 	CONFIG_FILE,
+	SQLITE_DB,
 
 	LAST_STRING_CONFIG /* this must be the last one */
 };
@@ -128,6 +130,9 @@ enum integer_config_t
 };
 
 bool load();
+void applyOfflineDefaults();
+bool isOffline();
+void setOfflineModeForced(bool forced);
 
 const std::string& getString(string_config_t what);
 int32_t getNumber(integer_config_t what);

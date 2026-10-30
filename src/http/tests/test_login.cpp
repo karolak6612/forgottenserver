@@ -4,6 +4,7 @@
 
 #include "../../base64.h"
 #include "../../database.h"
+#include "../../tests/test_helper.h"
 #include "../../tools.h"
 #include "../../vocation.h"
 #include "../login.h"
@@ -120,16 +121,20 @@ struct LoginFixture
 		setString(ConfigManager::LOCATION, "Sweden");
 		setString(ConfigManager::WORLD_TYPE, "pvp");
 
+#ifndef USE_SQLITE
 		setString(ConfigManager::MYSQL_HOST, "0.0.0.0");
 		setString(ConfigManager::MYSQL_USER, "forgottenserver");
 		setString(ConfigManager::MYSQL_PASS, "forgottenserver");
 		setString(ConfigManager::MYSQL_DB, "forgottenserver");
 		setNumber(ConfigManager::SQL_PORT, 3306);
+#endif
 
 		auto is = vocationsXml();
 		g_vocations.loadFromXml(is, ":memory:");
 
-		db.connect();
+		if (!tfs::test::connectDatabase()) {
+			throw std::runtime_error("Failed to initialize test database");
+		}
 		transaction.begin();
 	}
 
@@ -137,7 +142,7 @@ struct LoginFixture
 	{
 		// `players_online` is a memory table and does not support transactions, so we need to clear it manually
 		// do NOT run this test against a running server's database
-		db.executeQuery("TRUNCATE `players_online`");
+		db.executeQuery("DELETE FROM `players_online`");
 	}
 
 	Database& db = Database::getInstance();

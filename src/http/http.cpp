@@ -2,6 +2,7 @@
 
 #include "http.h"
 
+#include "../configmanager.h"
 #include "listener.h"
 
 #include <fmt/core.h>
@@ -24,7 +25,9 @@ void tfs::http::start(bool bindOnlyOtsIP, std::string_view otsIP, unsigned short
 	}
 
 	asio::ip::address address = asio::ip::address_v6::any();
-	if (bindOnlyOtsIP) {
+	if (ConfigManager::isOffline()) {
+		address = asio::ip::make_address("127.0.0.1");
+	} else if (bindOnlyOtsIP) {
 		address = asio::ip::make_address(otsIP);
 	}
 	fmt::print(">> Starting HTTP server on {:s}:{:d} with {:d} threads.\n", address.to_string(), port, threads);

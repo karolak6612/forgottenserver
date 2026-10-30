@@ -33,6 +33,7 @@ using ExperienceStages = std::vector<std::tuple<uint32_t, uint32_t, float>>;
 ExperienceStages expStages;
 
 bool loaded = false;
+bool offlineModeForced = false;
 
 std::string getEnv(const char* envVar, std::string defaultValue)
 {
@@ -188,6 +189,7 @@ bool ConfigManager::load()
 	if (!loaded) { // info that must be loaded one time (unless we reset the modules involved)
 		boolean[BIND_ONLY_GLOBAL_ADDRESS] = getGlobalBoolean(L, "bindOnlyGlobalAddress", false);
 		boolean[OPTIMIZE_DATABASE] = getGlobalBoolean(L, "startupDatabaseOptimization", true);
+		boolean[OFFLINE_MODE] = offlineModeForced || getGlobalBoolean(L, "offlineMode", false);
 
 		if (string[IP] == "") {
 			string[IP] = getGlobalString(L, "ip", "127.0.0.1");
@@ -196,6 +198,7 @@ bool ConfigManager::load()
 		string[MAP_NAME] = getGlobalString(L, "mapName", "forgotten");
 		string[MAP_AUTHOR] = getGlobalString(L, "mapAuthor", "Unknown");
 		string[HOUSE_RENT_PERIOD] = getGlobalString(L, "houseRentPeriod", "never");
+		string[SQLITE_DB] = getGlobalString(L, "sqliteDatabase", "data/offline.sqlite");
 		string[MYSQL_HOST] = getEnv("MYSQL_HOST", getGlobalString(L, "mysqlHost", "127.0.0.1"));
 		string[MYSQL_USER] = getEnv("MYSQL_USER", getGlobalString(L, "mysqlUser", "forgottenserver"));
 		string[MYSQL_PASS] = getEnv("MYSQL_PASSWORD", getGlobalString(L, "mysqlPass", ""));
@@ -208,8 +211,10 @@ bool ConfigManager::load()
 			integer[GAME_PORT] = getGlobalNumber(L, "gameProtocolPort", 7172);
 		}
 
-		integer[STATUS_PORT] = getGlobalNumber(L, "statusProtocolPort", 7171);
-		integer[HTTP_PORT] = getGlobalNumber(L, "httpPort", 8080);
+		integer[STATUS_PORT] = integer[STATUS_PORT] == 0
+		                            ? getGlobalNumber(L, "statusProtocolPort", 7171)
+		                            : integer[STATUS_PORT];
+		integer[HTTP_PORT] = integer[HTTP_PORT] == 0 ? getGlobalNumber(L, "httpPort", 8080) : integer[HTTP_PORT];
 		integer[HTTP_WORKERS] = getGlobalNumber(L, "httpWorkers", 1);
 
 		integer[MARKET_OFFER_DURATION] = getGlobalNumber(L, "marketOfferDuration", 30 * 24 * 60 * 60);
@@ -360,6 +365,24 @@ float ConfigManager::getExperienceStage(uint32_t level)
 
 	return std::get<2>(*it);
 }
+
+void ConfigManager::applyOfflineDefaults()
+{
+	if (!getBoolean(OFFLINE_MODE)) {
+		return;
+	}
+
+	string[IP] = "127.0.0.1";
+	boolean[BIND_ONLY_GLOBAL_ADDRESS] = true;
+	boolean[TWO_FACTOR_AUTH] = false;
+	boolean[OPTIMIZE_DATABASE] = false;
+	boolean[SERVER_SAVE_SHUTDOWN] = false;
+	boolean[ONE_PLAYER_ON_ACCOUNT] = false;
+}
+
+bool ConfigManager::isOffline() { return getBoolean(OFFLINE_MODE); }
+
+void ConfigManager::setOfflineModeForced(bool forced) { offlineModeForced = forced; }
 
 bool ConfigManager::setString(string_config_t what, std::string_view value)
 {

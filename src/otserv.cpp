@@ -12,6 +12,7 @@
 #include "http/http.h"
 #include "iomarket.h"
 #include "monsters.h"
+#include "offline.h"
 #include "outfit.h"
 #include "protocolstatus.h"
 #include "rsa.h"
@@ -88,6 +89,7 @@ void mainLoader(ServiceManager* services)
 		startupErrorMessage("Unable to load " + configFile + "!");
 		return;
 	}
+	ConfigManager::applyOfflineDefaults();
 
 #ifdef _WIN32
 	const std::string& defaultPriority = getString(ConfigManager::DEFAULT_PRIORITY);
@@ -116,10 +118,16 @@ void mainLoader(ServiceManager* services)
 		return;
 	}
 
-	std::cout << " MySQL " << Database::getClientVersion() << std::endl;
+	std::cout << " " << (Database::getInstance().isSQLite() ? "SQLite" : "MySQL") << " "
+	          << Database::getInstance().getClientVersion() << std::endl;
 
 	// run database manager
 	std::cout << ">> Running database manager" << std::endl;
+
+	if (!Offline::initialize()) {
+		startupErrorMessage("Failed to initialize offline database.");
+		return;
+	}
 
 	if (!DatabaseManager::isDatabaseSetup()) {
 		startupErrorMessage(
@@ -209,6 +217,11 @@ void mainLoader(ServiceManager* services)
 		return;
 	}
 
+	if (!Offline::seed()) {
+		startupErrorMessage("Failed to seed offline demo data.");
+		return;
+	}
+
 	std::cout << ">> Initializing gamestate" << std::endl;
 	g_game.setGameState(GAME_STATE_INIT);
 
@@ -255,6 +268,7 @@ void mainLoader(ServiceManager* services)
 
 	g_game.start(services);
 	g_game.setGameState(GAME_STATE_NORMAL);
+	Offline::writeReadyFile();
 	g_loaderSignal.notify_all();
 }
 

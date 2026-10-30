@@ -14,6 +14,28 @@
       ],
       "description": "Configure with vcpkg toolchain and generate Ninja project files",
       "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+    },
+    {
+      "name": "offline",
+      "inherits": [
+        "vcpkg"
+      ],
+      "description": "Configure a self-contained SQLite offline build",
+      "cacheVariables": {
+        "USE_SQLITE": "ON",
+        "USE_MYSQL": "OFF",
+        "BUILD_TESTING": "OFF"
+      }
+    },
+    {
+      "name": "offline-tests",
+      "inherits": [
+        "offline"
+      ],
+      "description": "Configure a self-contained SQLite build with tests",
+      "cacheVariables": {
+        "BUILD_TESTING": "ON"
+      }
     }
   ],
   "buildPresets": [
@@ -24,6 +46,14 @@
     {
       "name": "vcpkg",
       "configurePreset": "vcpkg"
+    },
+    {
+      "name": "offline",
+      "configurePreset": "offline"
+    },
+    {
+      "name": "offline-tests",
+      "configurePreset": "offline-tests"
     }
   ],
   "testPresets": [
@@ -34,6 +64,14 @@
     {
       "name": "vcpkg",
       "configurePreset": "vcpkg"
+    },
+    {
+      "name": "offline",
+      "configurePreset": "offline"
+    },
+    {
+      "name": "offline-tests",
+      "configurePreset": "offline-tests"
     }
   ]
 }

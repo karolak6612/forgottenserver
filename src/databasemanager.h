@@ -7,6 +7,7 @@
 class DatabaseManager
 {
 public:
+	static bool createSchema(const std::string& fileName);
 	static bool tableExists(const std::string& tableName);
 
 	static int32_t getDatabaseVersion();

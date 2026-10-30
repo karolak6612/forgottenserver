@@ -43,6 +43,7 @@ set(tfs_SRC
 	${CMAKE_CURRENT_LIST_DIR}/movement.cpp
 	${CMAKE_CURRENT_LIST_DIR}/networkmessage.cpp
 	${CMAKE_CURRENT_LIST_DIR}/npc.cpp
+	${CMAKE_CURRENT_LIST_DIR}/offline.cpp
 	${CMAKE_CURRENT_LIST_DIR}/otserv.cpp
 	${CMAKE_CURRENT_LIST_DIR}/outfit.cpp
 	${CMAKE_CURRENT_LIST_DIR}/outputmessage.cpp
@@ -75,6 +76,12 @@ set(tfs_SRC
 	${CMAKE_CURRENT_LIST_DIR}/xtea.cpp
 	)
 
+if (USE_SQLITE)
+	list(APPEND tfs_SRC ${CMAKE_CURRENT_LIST_DIR}/database_sqlite.cpp)
+else()
+	list(APPEND tfs_SRC ${CMAKE_CURRENT_LIST_DIR}/database_mysql.cpp)
+endif()
+
 set(tfs_HDR
 	${CMAKE_CURRENT_LIST_DIR}/otpch.h
 	${CMAKE_CURRENT_LIST_DIR}/actions.h
@@ -92,6 +99,7 @@ set(tfs_HDR
 	${CMAKE_CURRENT_LIST_DIR}/creatureevent.h
 	${CMAKE_CURRENT_LIST_DIR}/creature.h
 	${CMAKE_CURRENT_LIST_DIR}/database.h
+	${CMAKE_CURRENT_LIST_DIR}/database_backend.h
 	${CMAKE_CURRENT_LIST_DIR}/databasemanager.h
 	${CMAKE_CURRENT_LIST_DIR}/databasetasks.h
 	${CMAKE_CURRENT_LIST_DIR}/definitions.h
@@ -126,6 +134,7 @@ set(tfs_HDR
 	${CMAKE_CURRENT_LIST_DIR}/movement.h
 	${CMAKE_CURRENT_LIST_DIR}/networkmessage.h
 	${CMAKE_CURRENT_LIST_DIR}/npc.h
+	${CMAKE_CURRENT_LIST_DIR}/offline.h
 	${CMAKE_CURRENT_LIST_DIR}/otserv.h
 	${CMAKE_CURRENT_LIST_DIR}/outfit.h
 	${CMAKE_CURRENT_LIST_DIR}/outputmessage.h
@@ -181,6 +190,10 @@ set_target_properties(tfslib PROPERTIES UNITY_BUILD ${ENABLE_UNITY_BUILD})
 
 if (APPLE)
 	target_link_libraries(tfslib PRIVATE Iconv::Iconv)
+endif()
+
+if (USE_SQLITE)
+	target_link_libraries(tfslib PRIVATE SQLite3::SQLite3)
 endif()
 
 if (HTTP)

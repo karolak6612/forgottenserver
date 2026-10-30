@@ -4,6 +4,7 @@
 
 #include "../../configmanager.h"
 #include "../../database.h"
+#include "../../tests/test_helper.h"
 #include "../cacheinfo.h"
 
 #include <boost/test/unit_test.hpp>
@@ -14,13 +15,17 @@ struct CacheInfoFixture
 {
 	CacheInfoFixture()
 	{
+#ifndef USE_SQLITE
 		setString(ConfigManager::MYSQL_HOST, "0.0.0.0");
 		setString(ConfigManager::MYSQL_USER, "forgottenserver");
 		setString(ConfigManager::MYSQL_PASS, "forgottenserver");
 		setString(ConfigManager::MYSQL_DB, "forgottenserver");
 		setNumber(ConfigManager::SQL_PORT, 3306);
+#endif
 
-		db.connect();
+		if (!tfs::test::connectDatabase()) {
+			throw std::runtime_error("Failed to initialize test database");
+		}
 		transaction.begin();
 	}
 
@@ -28,7 +33,7 @@ struct CacheInfoFixture
 	{
 		// `players_online` is a memory table and does not support transactions, so we need to clear it manually
 		// do NOT run this test against a running server's database
-		db.executeQuery("TRUNCATE `players_online`");
+		db.executeQuery("DELETE FROM `players_online`");
 	}
 
 	Database& db = Database::getInstance();

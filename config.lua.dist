@@ -84,6 +84,11 @@ mysqlDatabase = "forgottenserver"
 mysqlPort = 3306
 mysqlSock = ""
 
+-- Offline / embedded database
+-- offlineMode forces loopback networking and the SQLite backend defaults.
+offlineMode = false
+sqliteDatabase = "data/offline.sqlite"
+
 -- Misc.
 -- NOTE: classicAttackSpeed set to true makes players constantly attack at regular
 -- intervals regardless of other actions such as item (potion) use. This setting
