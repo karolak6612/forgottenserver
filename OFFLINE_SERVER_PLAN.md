@@ -536,12 +536,14 @@ Delivered:
 - LuaJIT in the offline presets because the datapack is not Lua 5.5-compatible
 - CMake `offline` / `offline-tests` presets, install rules, and CPack zip output
 - offline tests for schema, queries, blobs, transactions, async database tasks,
-  seeding, ready-file output, and HTTP login
+  character load/save round-trip, seeding, ready-file output, and HTTP login
+- a CTest offline smoke test that starts the server, logs in through HTTP,
+  verifies all five characters, and stops the process
 - an offline CI workflow with no MariaDB service
 
 Verification performed:
 
-- offline Debug build and all 10 CTest tests pass
+- offline Debug build and all 11 CTest tests pass
 - packaged install starts outside the source tree, creates SQLite data, seeds
   five characters, and logs in as `1/1` through the local HTTP endpoint
 - game, status, and HTTP listeners bind only to `127.0.0.1`

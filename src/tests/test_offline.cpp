@@ -3,11 +3,19 @@
 #include "../otpch.h"
 
 #include "../configmanager.h"
+#include "../game.h"
+#include "../iologindata.h"
+#include "../items.h"
 #include "../offline.h"
+#include "../player.h"
 #include "../tests/test_helper.h"
+#include "../town.h"
+#include "../vocation.h"
 
 #include <boost/test/unit_test.hpp>
 #include <fstream>
+
+extern Vocations g_vocations;
 
 struct OfflineFixture
 {
@@ -67,4 +75,32 @@ BOOST_FIXTURE_TEST_CASE(offline_writes_ready_file, OfflineFixture)
 	std::string contents((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 	BOOST_TEST(contents.find("\"gamePort\": 17172") != std::string::npos);
 	BOOST_TEST(contents.find("\"httpPort\": 18080") != std::string::npos);
+}
+
+BOOST_FIXTURE_TEST_CASE(offline_character_load_save_roundtrip, OfflineFixture)
+{
+	std::filesystem::current_path(TFS_SOURCE_DIR);
+
+	BOOST_REQUIRE(g_game.groups.load());
+	std::ifstream vocationFile{"data/XML/vocations.xml"};
+	BOOST_REQUIRE(g_vocations.loadFromXml(vocationFile, "data/XML/vocations.xml"));
+	BOOST_REQUIRE(Item::items.loadFromOtb("data/items/items.otb"));
+	BOOST_REQUIRE(Item::items.loadFromXml());
+
+	g_game.map.towns.setTown(1, new Town{1, "Test Town", Position{100, 100, 7}});
+
+	BOOST_REQUIRE(Offline::initialize());
+	BOOST_REQUIRE(Offline::seed());
+
+	const auto guid = IOLoginData::getGuidByName("Sorcerer");
+	BOOST_REQUIRE(guid != 0);
+
+	Player player(nullptr);
+	BOOST_REQUIRE(IOLoginData::loadPlayerById(&player, guid));
+	player.setBankBalance(12345);
+	BOOST_REQUIRE(IOLoginData::savePlayer(&player));
+
+	Player loaded(nullptr);
+	BOOST_REQUIRE(IOLoginData::loadPlayerById(&loaded, guid));
+	BOOST_TEST(loaded.getBankBalance() == 12345);
 }

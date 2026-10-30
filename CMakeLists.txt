@@ -170,6 +170,17 @@ endif()
 
 target_precompile_headers(tfs PUBLIC src/otpch.h)
 
+if (BUILD_TESTING AND USE_SQLITE)
+    find_package(Python3 COMPONENTS Interpreter)
+    if (Python3_Interpreter_FOUND)
+        add_test(NAME offline_smoke
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/offline_smoke_test.py
+                    --tfs $<TARGET_FILE:tfs>
+                    --source ${CMAKE_SOURCE_DIR})
+        set_tests_properties(offline_smoke PROPERTIES TIMEOUT 180)
+    endif()
+endif()
+
 if (USE_SQLITE)
     install(TARGETS tfs RUNTIME DESTINATION .)
     install(DIRECTORY "$<TARGET_FILE_DIR:tfs>/" DESTINATION .

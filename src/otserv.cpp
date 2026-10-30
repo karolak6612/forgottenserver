@@ -72,7 +72,7 @@ void mainLoader(ServiceManager* services)
 		ConfigManager::setString(ConfigManager::CONFIG_FILE, "config.lua");
 	}
 	const std::string& configFile = getString(ConfigManager::CONFIG_FILE);
-	std::ifstream c_test("./" + configFile);
+	std::ifstream c_test(configFile);
 	if (!c_test.is_open()) {
 		std::ifstream config_lua_dist("./config.lua.dist");
 		if (config_lua_dist.is_open()) {
