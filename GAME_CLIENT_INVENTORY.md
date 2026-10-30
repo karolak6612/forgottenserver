@@ -5,7 +5,8 @@ Repository: `https://github.com/opentibiabr/otclient`
 Checkout: `game_client/` (vendored into this server repository)  
 Upstream commit: `1fcea26f23ef1d1857103ef446c0190955523ca8` (`4.1-32-g1fcea26f`)  
 License: MIT (client) / GPL-2.0 (server)  
-Target for this project: protocol **1310** against the offline TFS server
+Target for this project: protocol **1310** against the offline TFS server  
+Implementation plan: [`CLIENT_LEGACY_ASSET_PLAN.md`](CLIENT_LEGACY_ASSET_PLAN.md)
 
 ## 1. What this client is
 

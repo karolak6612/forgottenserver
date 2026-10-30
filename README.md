@@ -8,6 +8,7 @@ The Forgotten Server is a free and open-source MMORPG server emulator written in
 * [Compiling](https://github.com/otland/forgottenserver/wiki/Compiling), alternatively download [releases](https://github.com/otland/forgottenserver/releases)
 * [Offline server](README-OFFLINE.md) — self-contained SQLite build for local map/script testing
 * [OTClient inventory](GAME_CLIENT_INVENTORY.md) — local `game_client/` checkout and integration notes
+* [Client legacy asset plan](CLIENT_LEGACY_ASSET_PLAN.md) — 13.10 protocol with 7.4–10.98 DAT/SPR assets
 * [Scripting Reference](https://github.com/otland/forgottenserver/wiki/Script-Interface)
 * [Contributing](https://github.com/otland/forgottenserver/wiki/Contributing)
 
