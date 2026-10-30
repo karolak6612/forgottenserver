@@ -4,3 +4,6 @@
 # Custom for Visual Studio
 *.sln     merge=union
 *.vcxproj merge=union
+
+# vcpkg overlay patches must stay LF so git apply works on every platform
+game_client/overlay-ports/**/*.patch text eol=lf

@@ -1,6 +1,6 @@
 # OTClient Inventory
 
-Status: source mapped; CMake configure verified; full build pending  
+Status: source mapped; `windows-debug` build verified  
 Repository: `https://github.com/opentibiabr/otclient`  
 Checkout: `game_client/` (vendored into this server repository)  
 Upstream commit: `1fcea26f23ef1d1857103ef446c0190955523ca8` (`4.1-32-g1fcea26f`)  
@@ -283,10 +283,16 @@ cmake --preset windows-debug `
   -DCMAKE_MAKE_PROGRAM="C:/Program Files/Microsoft Visual Studio/18/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
 ```
 
-A full `cmake --build --preset windows-debug` has not been recorded yet. The
-generated build tree is `game_client/build/windows-debug/`; with
-`TOGGLE_BIN_FOLDER=OFF` (the default), the executable will be emitted as
-`game_client/otclient.exe`.
+The full build completed successfully (192 build steps, ~25 MB executable):
+
+```text
+game_client/otclient.exe
+game_client/build/windows-debug/
+```
+
+With `TOGGLE_BIN_FOLDER=OFF` (the default), the executable and its runtime
+DLLs are emitted into `game_client/`. Build outputs and DLLs are ignored by
+Git, so only source and configuration are tracked.
 
 ### Local openal-soft workaround
 
@@ -341,8 +347,7 @@ behaviour is unchanged. `vcpkg-configuration.json` already points at
 - **Default login port is 7171.** For 13.10 HTTP login, use the HTTP port
   (8080), not the game port (7172).
 - **No protocol/login integration tests** in the client test suite.
-- **Full build not verified yet.** Configure succeeds; compilation/linking is
-  the next gate.
+- **Client tests not run yet.** The `windows-tests` preset has not been built.
 - **C++ standard divergence:** server C++23, client C++20 on MSVC; do not link
   them into one binary casually.
 - **Licensing:** client MIT, server GPL-2.0, client assets may be proprietary.
@@ -353,7 +358,7 @@ behaviour is unchanged. `vcpkg-configuration.json` already points at
 
 ## 10. Recommended next work
 
-1. Complete and record a successful `windows-debug` client build.
+1. Configure, build, and run the `windows-tests` client test preset.
 2. Create the 13.10 asset staging directory and a local-only `init.lua` profile.
 3. Add a launcher/test profile that starts TFS on loopback and the client with
    the matching host/port/version.
