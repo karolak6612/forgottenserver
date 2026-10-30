@@ -94,7 +94,8 @@ tools\run_legacy_profile.ps1 -Version 1098
 
 The runner backs up the 13.10 `items.otb`, copies the matching map/OTB, starts
 the server, and restores the 13.10 defaults when it stops. Use
-`-RunSeconds 45` for an automated run.
+`-RunSeconds 45` for an automated run, or `-ShowServer` to see the server
+console instead of the hidden log file (`%TEMP%\tfs-legacy-<version>.log`).
 
 Start the client with the same version:
 
@@ -103,8 +104,33 @@ $env:OTCLIENT_ASSET_VERSION = '1098'
 game_client\otclient.exe
 ```
 
+In the login window use host `127.0.0.1`, port **8080** (the HTTP login port),
+protocol `1310`, and enable HTTP login. Port 7171 is the status port and will
+not accept a login.
+
 The client uses the selected DAT/SPR natively; it does not apply 13.10
 appearance metadata or cross-version item mappings.
+
+Automated login (no clicking, no env vars needed):
+
+```powershell
+game_client\otclient.exe --autologin --asset-version=740
+```
+
+Options (defaults: `127.0.0.1:8080`, account `1`, password `1`, protocol `1310`,
+first character):
+
+```text
+--autologin
+--server=<host>
+--login-port=<port>
+--account=<name>
+--password=<password>
+--character=<name>
+--asset-version=<740|800|860|1098|1310>
+--smoke-file=<path>        write the login result as JSON
+--exit-after-login         quit after a successful login
+```
 
 Automated client smoke test, with the matching server profile already running:
 
@@ -112,9 +138,18 @@ Automated client smoke test, with the matching server profile already running:
 tools\client_smoke_test.ps1 -AssetVersion 1098
 ```
 
-The smoke script uses `OTCLIENT_TEST_PROFILE=1`; normal manual launches do not
-auto-login, auto-select a character, or exit. Tested native versions: 10.98,
-8.60, 8.00, 7.40.
+Normal manual launches have no `--autologin` and never auto-login, auto-select a
+character, or exit. Tested native versions: 10.98, 8.60, 8.00, 7.40.
+
+Every ID the selected DAT cannot render is replaced with a placeholder and
+logged once. Summarize a session with:
+
+```powershell
+tools\legacy_coverage_report.ps1
+```
+
+It writes `legacy-coverage.json` with the missing item/creature/effect/missile
+IDs, invalid item IDs, and placeholder outfits seen in `game_client\otclient.log`.
 
 ## Useful options
 

@@ -1,4 +1,4 @@
-#################
+﻿#################
 ## Visual Studio
 #################
 
@@ -195,3 +195,16 @@ ready*.json
 runtime-*.json
 server.pid
 .opencode/
+
+# Legacy client profile artifacts (local-only assets)
+config-legacy-*.lua
+legacy-coverage.json
+otclient-smoke.json
+data/world/Tibia74*.otbm
+data/world/Tibia74-*.xml
+data/world/realmap*.otbm
+data/world/realmap-*.xml
+data/world/realera*.otbm
+data/world/realera-*.xml
+data/world/1098*.otbm
+data/world/1098-*.xml

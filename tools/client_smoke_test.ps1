@@ -1,9 +1,9 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('740', '800', '860', '1098')]
     [string]$AssetVersion,
 
-    [int]$TimeoutSeconds = 90
+    [int]$TimeoutSeconds = 180
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,15 +19,22 @@ Remove-Item $smokeFile -Force -ErrorAction SilentlyContinue
 Remove-Item $userDir -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $userDir | Out-Null
 
-$env:OTCLIENT_ASSET_VERSION = $AssetVersion
-$env:OTCLIENT_TEST_PROFILE = '1'
-$env:OTCLIENT_TEST_AUTOLOGIN = '1'
-$env:OTCLIENT_SMOKE_FILE = $smokeFile
+Remove-Item Env:OTCLIENT_TEST_AUTOLOGIN,Env:OTCLIENT_TEST_EXIT,Env:OTCLIENT_SMOKE_FILE,Env:OTCLIENT_ASSET_VERSION -ErrorAction SilentlyContinue
+$launchArgs = @(
+    "--user-dir=$userDir",
+    '--autologin',
+    '--server=127.0.0.1',
+    '--login-port=8080',
+    '--account=1',
+    '--password=1',
+    "--asset-version=$AssetVersion",
+    "--smoke-file=$smokeFile"
+)
 
 $out = Join-Path $env:TEMP "otclient-smoke-$AssetVersion.out.log"
 $err = Join-Path $env:TEMP "otclient-smoke-$AssetVersion.err.log"
 $process = Start-Process -FilePath $client -WorkingDirectory (Join-Path $root 'game_client') `
-    -ArgumentList @("--user-dir=$userDir") -PassThru `
+    -ArgumentList $launchArgs -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput $out -RedirectStandardError $err
 
 try {

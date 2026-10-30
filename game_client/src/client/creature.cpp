@@ -936,6 +936,22 @@ void Creature::setOutfit(const Outfit& outfit, bool fireEvent)
 
     const auto thingType = getThingType();
     if (!thingType) {
+        const uint16_t placeholder = g_things.getPlaceholderId(ThingCategoryCreature);
+        if (placeholder != 0 && newOutfit.getCategory() == ThingCategoryCreature) {
+            g_logger.warning("Creature::setOutfit - outfit id {} is unavailable in the loaded assets; "
+                             "using placeholder outfit {} for creature {}.",
+                             newOutfit.getId(), placeholder, getId());
+            newOutfit.setCategory(ThingCategoryCreature);
+            newOutfit.setId(placeholder);
+            newOutfit.setAuxId(0);
+            m_outfit = newOutfit;
+            m_clientId = placeholder;
+            if (fireEvent) {
+                callLuaField("onOutfitChange", m_outfit, oldOutfit);
+            }
+            return;
+        }
+
         g_logger.error("Creature::setOutfit - Invalid thing type for creature {}.", getId());
         m_outfit = oldOutfit;
         return;

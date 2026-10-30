@@ -5,6 +5,8 @@ param(
 
     [int]$RunSeconds = 0,
 
+    [switch]$ShowServer,
+
     [int]$HttpPort = 8080,
     [int]$GamePort = 7172,
     [int]$StatusPort = 7171
@@ -79,7 +81,7 @@ try {
     Remove-Item $readyPath, $pidPath, $logPath, $errPath -Force -ErrorAction SilentlyContinue
     Remove-Item "$databasePath*" -Force -ErrorAction SilentlyContinue
 
-    $process = Start-Process -FilePath $exe -WorkingDirectory $root -ArgumentList @(
+    $arguments = @(
         '--offline',
         "--config=$configPath",
         "--http-port=$HttpPort",
@@ -87,7 +89,16 @@ try {
         "--status-port=$StatusPort",
         "--ready-file=$readyPath",
         "--pid-file=$pidPath"
-    ) -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errPath -WindowStyle Hidden
+    )
+
+    if ($ShowServer) {
+        # Visible console: server output is not captured to $logPath.
+        $process = Start-Process -FilePath $exe -WorkingDirectory $root -ArgumentList $arguments `
+            -PassThru -WindowStyle Normal
+    } else {
+        $process = Start-Process -FilePath $exe -WorkingDirectory $root -ArgumentList $arguments `
+            -PassThru -RedirectStandardOutput $logPath -RedirectStandardError $errPath -WindowStyle Hidden
+    }
 
     $deadline = (Get-Date).AddSeconds(180)
     while (!(Test-Path $readyPath) -and (Get-Date) -lt $deadline -and !$process.HasExited) {
@@ -105,7 +116,11 @@ try {
     Write-Host "  map: $($profile.Map) + $($profile.Dir)/items.otb"
     Write-Host "  login: 127.0.0.1:$HttpPort  protocol 1310"
     Write-Host "  client: `$env:OTCLIENT_ASSET_VERSION='$Version'"
-    Write-Host "  server log: $logPath"
+    if ($ShowServer) {
+        Write-Host '  server output: visible console window'
+    } else {
+        Write-Host "  server log: $logPath"
+    }
     Write-Host "Press Ctrl+C to stop and restore the 13.10 OTB."
 
     if ($RunSeconds -gt 0) {

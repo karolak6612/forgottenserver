@@ -1,4 +1,4 @@
-# Client Legacy Asset Plan (Native Matching Stacks)
+﻿# Client Legacy Asset Plan (Native Matching Stacks)
 
 Status: revised after user clarification  
 Server target: TFS 1.7 offline, protocol **1310/1311**  
@@ -68,7 +68,7 @@ Test packs: 7.40, 8.00, 8.60, 10.98
 - 8.60 map + 8.60 OTB loaded (34,106x33,225) and the 8.60 client logged in as
   `Druid` with native DAT/SPR.
 - Client asset/protocol split and native legacy DAT mode are implemented:
-  - `asset-version` setting and `OTCLIENT_ASSET_VERSION` env.
+  - `--asset-version` CLI flag and the `asset-version` setting.
   - `GameLoadSprInsteadProtobuf` enabled for legacy assets.
   - DAT parsing uses the **asset version**, not the protocol version.
   - 13.10 modern path remains.
@@ -133,7 +133,7 @@ The runner backs up the 13.10 OTB and restores it when finished.
 ### C. Native client mode
 
 - Legacy `things.lua` path loads DAT/SPR only; no appearances/mapping.
-- `asset-version` setting/env selector.
+- `--asset-version` CLI flag and the `asset-version` setting.
 - Default 13.10 path remains.
 - Acceptance: 10.98 client loads 10.98 DAT/SPR with protocol 1310.
 
@@ -267,8 +267,7 @@ tools\run_legacy_profile.ps1 -Version 860
 Client selection:
 
 ```powershell
-$env:OTCLIENT_ASSET_VERSION = '860'
-game_client\otclient.exe
+game_client\otclient.exe --asset-version=860
 ```
 
 Tests:
