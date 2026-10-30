@@ -35,11 +35,23 @@ def parse(path: Path) -> dict[str, set[str]]:
     return tables
 
 
+def db_version(path: Path) -> str | None:
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r"`db_version`\s*,\s*'(\d+)'", text)
+    return match.group(1) if match else None
+
+
 def main() -> int:
     mysql = parse(ROOT / "schema.sql")
     sqlite = parse(ROOT / "schema_sqlite.sql")
 
     failed = False
+    mysql_version = db_version(ROOT / "schema.sql")
+    sqlite_version = db_version(ROOT / "schema_sqlite.sql")
+    if mysql_version != sqlite_version:
+        print(f"db_version mismatch: schema.sql={mysql_version}, schema_sqlite.sql={sqlite_version}")
+        failed = True
+
     for name in sorted(set(mysql) - set(sqlite)):
         print(f"missing table in schema_sqlite.sql: {name}")
         failed = True
