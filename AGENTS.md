@@ -44,4 +44,4 @@ The Forgotten Server (TFS) is a C++23 MMORPG server emulator. The C++ engine is 
 - Keep `schema.sql` and `schema_sqlite.sql` in sync; `python tools/check_schema_parity.py` checks this.
 - SQLite runs `schema_sqlite.sql`; never run the MySQL migrations in `data/migrations` against it.
 - The default `vcpkg` preset still builds the MySQL backend; do not break it when changing the database layer.
-- OTClient is cloned separately in `game_client/` (ignored by the server repo). Read `GAME_CLIENT_INVENTORY.md` before changing client login/assets behavior; the client has its own `AGENTS.md` asset-path gate.
+- OTClient is vendored in `game_client/` and tracked by this repository. Read `GAME_CLIENT_INVENTORY.md` before changing client login/assets behavior; the client has its own `AGENTS.md` asset-path gate.

@@ -185,7 +185,7 @@ pip-log.txt
 #############
 ## TFS / OT
 #############
-config.lua
+/config.lua
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
@@ -195,4 +195,3 @@ ready*.json
 runtime-*.json
 server.pid
 .opencode/
-game_client/

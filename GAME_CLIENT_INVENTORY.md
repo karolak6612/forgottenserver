@@ -1,9 +1,9 @@
 # OTClient Inventory
 
-Status: source mapped; client build configuration in progress  
+Status: source mapped; CMake configure verified; full build pending  
 Repository: `https://github.com/opentibiabr/otclient`  
-Checkout: `game_client/`  
-Branch/commit: `main` at `1fcea26f23ef1d1857103ef446c0190955523ca8` (`4.1-32-g1fcea26f`)  
+Checkout: `game_client/` (vendored into this server repository)  
+Upstream commit: `1fcea26f23ef1d1857103ef446c0190955523ca8` (`4.1-32-g1fcea26f`)  
 License: MIT (client) / GPL-2.0 (server)  
 Target for this project: protocol **1310** against the offline TFS server
 
@@ -50,6 +50,20 @@ Approximate source inventory:
 - 1,718 files under `data/` (mostly UI/data assets; versioned client assets are absent)
 - 78 `.otmod` module descriptors
 - 4 GTest suites; no protocol/login integration suite yet
+
+### Module groups
+
+| Group | Representative modules |
+| --- | --- |
+| Core/runtime | `corelib`, `gamelib`, `modulelib`, `startup` |
+| Client shell | `client`, `client_assets`, `client_entergame`, `client_serverlist`, `client_options`, `client_topmenu`, `client_bottommenu`, `client_background`, `client_debug_info`, `client_locales`, `client_styles`, `client_terminal` |
+| Game UI | `game_interface`, `game_things`, `game_walk`, `game_inventory`, `game_containers`, `game_skills`, `game_battle`, `game_minimap`, `game_console`, `game_hotkeys`, `game_actionbar`, `game_market`, `game_store`, `game_outfit`, `game_playermount`, `game_questlog`, `game_cyclopedia`, `game_compendium`, `game_forge`, `game_wheel`, `game_proficiency`, `game_blessing`, `game_prey`, `game_imbuing`, `game_shop` |
+| Optional mods | `client_mods`, `client_profiles`, `client_textedit`, `game_bot`, `game_buttons`, `game_itemselector`, `game_tasks` |
+
+Map rendering is in the C++ layer (`src/client/map*.cpp`, `uimap.cpp`,
+`mapview.cpp`), not a Lua module. The client is not a map editor:
+`TOGGLE_FRAMEWORK_EDITOR` is OFF by default. The server's OTBM remains the map
+source of truth.
 
 ## 3. Runtime and login path
 
@@ -256,8 +270,39 @@ Preset behavior:
 
 The checked-in Visual Studio solution is `vc18/otclient.sln`, with Debug/OpenGL/
 DirectX configurations for x64/x86. The client docs require Visual Studio 2026
-with the v145 toolset. The current machine has a VS 18/v145 toolset; the client
-CMake configure was run during this inventory.
+with the v145 toolset.
+
+### Verified local configure (Windows)
+
+The `windows-debug` configure completed successfully in this checkout. The
+build used VS 2026 (`cl` 19.51), Ninja, and vcpkg manifest mode:
+
+```powershell
+# From a VS 2026 x64 developer prompt:
+cmake --preset windows-debug `
+  -DCMAKE_MAKE_PROGRAM="C:/Program Files/Microsoft Visual Studio/18/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
+```
+
+A full `cmake --build --preset windows-debug` has not been recorded yet. The
+generated build tree is `game_client/build/windows-debug/`; with
+`TOGGLE_BIN_FOLDER=OFF` (the default), the executable will be emitted as
+`game_client/otclient.exe`.
+
+### Local openal-soft workaround
+
+OpenAL Soft 1.25.2 fails to compile with MSVC 14.52 (`error C3889` in
+`alc/alc.cpp`; vcpkg issue #50596). vcpkg selects 14.52 even when the developer
+prompt uses 14.51, so this checkout carries a local overlay port:
+
+```text
+game_client/overlay-ports/openal-soft/
+  005-fix-msvc-ranges.patch
+```
+
+The patch replaces a `std::ranges` pipeline in `UpdateDeviceParams` with
+equivalent nested loops. It is a build-compatibility patch only; the OpenAL
+behaviour is unchanged. `vcpkg-configuration.json` already points at
+`overlay-ports`, so no build command changes are required.
 
 ### Build/runtime notes
 
@@ -296,11 +341,15 @@ CMake configure was run during this inventory.
 - **Default login port is 7171.** For 13.10 HTTP login, use the HTTP port
   (8080), not the game port (7172).
 - **No protocol/login integration tests** in the client test suite.
+- **Full build not verified yet.** Configure succeeds; compilation/linking is
+  the next gate.
 - **C++ standard divergence:** server C++23, client C++20 on MSVC; do not link
   them into one binary casually.
 - **Licensing:** client MIT, server GPL-2.0, client assets may be proprietary.
-- **Build toolchain:** client docs target VS 2026/v145; verify the local
-  compiler/toolset before treating the build as reproducible.
+- **Build toolchain:** client docs target VS 2026/v145; MSVC 14.52 currently
+  needs the local openal-soft overlay patch described above.
+- **Vendored client size:** the client source adds roughly 52 MB to the server
+  repository; its build tree and versioned assets remain ignored.
 
 ## 10. Recommended next work
 
