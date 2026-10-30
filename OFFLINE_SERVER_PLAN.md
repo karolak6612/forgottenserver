@@ -1,8 +1,8 @@
 # Offline Self-Contained Server Plan
 
-Status: proposed  
-Scope: server only  
-Protocol: TFS 13.10/13.11 (unchanged)  
+Status: implemented (MVP)
+Scope: server only
+Protocol: TFS 13.10/13.11 (unchanged)
 Last updated: 2026-10-30
 
 ## 1. Goal
@@ -516,3 +516,38 @@ Verify no listener is bound to `0.0.0.0` or `::`.
   client-side concern and out of scope here.
 - **Shutdown reliability.** If signal handling is unreliable on Windows, add a
   loopback control endpoint rather than force-killing the process.
+
+## 15. Implementation notes
+
+This plan has been implemented in the `offline-sqlite` branch.
+
+Delivered:
+
+- compile-time MySQL/SQLite database backends, with MySQL remaining the default
+- `schema_sqlite.sql` and a schema parity checker
+- SQLite compatibility functions for `INET6_ATON`, `INET6_NTOA`, `UNHEX`, `SHA1`
+- file-backed SQLite with WAL, foreign keys, and a separate `DatabaseTasks`
+  connection
+- `--offline`, `--ready-file`, `--pid-file`, and `--status-port`
+- forced loopback binding for game, status, and HTTP listeners
+- demo account `1/1`, five seeded characters, and GM group assignment
+- LuaJIT in the offline presets because the datapack is not Lua 5.5-compatible
+- CMake `offline` / `offline-tests` presets, install rules, and CPack zip output
+- offline tests for schema, queries, blobs, transactions, async database tasks,
+  seeding, ready-file output, and HTTP login
+- an offline CI workflow with no MariaDB service
+
+Verification performed:
+
+- offline Debug build and all 10 CTest tests pass
+- packaged install starts outside the source tree, creates SQLite data, seeds
+  five characters, and logs in as `1/1` through the local HTTP endpoint
+- game, status, and HTTP listeners bind only to `127.0.0.1`
+- CPack produces `tfs-offline-1.7-win64.zip` without runtime DB files
+- MySQL backend still compiles with `USE_MYSQL=ON`
+
+Deferred:
+
+- dedicated SQLite migration files for future schema versions
+- static triplet build (the current Windows package carries vcpkg runtime DLLs)
+- map-editor launcher and universal client
