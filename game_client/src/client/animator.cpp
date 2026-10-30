@@ -53,10 +53,13 @@ void Animator::unserializeAppearance(const appearances::SpriteAnimation& animati
         }
     }
 
-    m_phase = getStartPhase();
+    if (m_startPhase < -1 || m_startPhase >= m_animationPhases) {
+        g_logger.warning("Invalid appearance start phase {} for {} animation phases; using automatic.",
+                         m_startPhase, m_animationPhases);
+        m_startPhase = -1;
+    }
 
-    assert(m_animationPhases == static_cast<int>(m_phaseDurations.size()));
-    assert(m_startPhase >= -1 && m_startPhase < m_animationPhases);
+    m_phase = getStartPhase();
 }
 #endif
 
@@ -76,10 +79,13 @@ void Animator::unserialize(const int animationPhases, const FileStreamPtr& fin)
             std::min<uint16_t>(m_minDuration, minimum);
     }
 
-    m_phase = getStartPhase();
+    if (m_startPhase < -1 || m_startPhase >= m_animationPhases) {
+        g_logger.debug("Invalid DAT start phase {} for {} animation phases; using automatic.",
+                       m_startPhase, m_animationPhases);
+        m_startPhase = -1;
+    }
 
-    assert(m_animationPhases == static_cast<int>(m_phaseDurations.size()));
-    assert(m_startPhase >= -1 && m_startPhase < m_animationPhases);
+    m_phase = getStartPhase();
 }
 
 void Animator::serialize(const FileStreamPtr& fin) const

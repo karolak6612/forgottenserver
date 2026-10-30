@@ -30,7 +30,7 @@ game
 
   render
     invisible-ticks-per-frame: 75
-    item-ticks-per-frame: 75
+    item-ticks-per-frame: 250
     effect-ticks-per-frame: 75
     missile-ticks-per-frame: 75
     animated-text-duration: 1000

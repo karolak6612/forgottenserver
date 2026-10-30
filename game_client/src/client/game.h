@@ -340,6 +340,9 @@ public:
     void setClientVersion(uint16_t version);
     int getClientVersion() { return m_clientVersion; }
 
+    void setAssetVersion(uint16_t version) { m_assetVersion = version; }
+    int getAssetVersion() { return m_assetVersion > 0 ? m_assetVersion : m_clientVersion; }
+
     void setCustomOs(const Otc::OperatingSystem_t os) { m_clientCustomOs = os; }
     Otc::OperatingSystem_t getOs();
 
@@ -524,6 +527,7 @@ private:
     uint16_t m_pingDelay{ 1000 };
     uint16_t m_protocolVersion{ 0 };
     uint16_t m_clientVersion{ 0 };
+    uint16_t m_assetVersion{ 0 };
     uint32_t m_pingSent{ 0 };
     uint32_t m_pingReceived{ 0 };
     uint32_t m_seq{ 0 };

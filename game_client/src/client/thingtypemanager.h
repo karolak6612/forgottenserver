@@ -24,6 +24,8 @@
 
 #include <nlohmann/json_fwd.hpp>
 
+#include <unordered_set>
+
 #include "staticdata.h"
 
 using RaceList = std::vector<RaceType>;
@@ -36,6 +38,7 @@ public:
     void terminate();
 
     bool loadDat(std::string file);
+    bool loadLegacyMapping(const std::string& file);
     bool loadOtml(std::string file);
     bool loadAppearances(const std::string& file);
     bool loadStaticData(const std::string& file);
@@ -84,7 +87,22 @@ public:
     const std::string& getAssetIdentifier() { return m_assetIdentifier; }
 
     bool isDatLoaded() { return m_datLoaded; }
-    bool isValidDatId(const uint16_t id, const ThingCategory category) const { return category < ThingLastCategory && id >= 1 && id < m_thingTypes[category].size(); }
+    bool isValidDatId(const uint16_t id, const ThingCategory category) const
+    {
+        if (category >= ThingLastCategory || id < 1) {
+            return false;
+        }
+
+        const uint32_t key = (static_cast<uint32_t>(category) << 16) | id;
+        const auto it = m_legacyMapping.find(key);
+        if (it != m_legacyMapping.end()) {
+            return it->second < m_thingTypes[category].size();
+        }
+        if (id < m_thingTypes[category].size()) {
+            return true;
+        }
+        return m_placeholderIds[category] != 0;
+    }
 
 private:
     const nlohmann::json& getCatalogContent(const std::string& file);
@@ -92,6 +110,7 @@ private:
     void buildProficiencyCache();
 
     ThingTypeList m_thingTypes[ThingLastCategory];
+    ThingTypeList m_legacyThingTypes[ThingLastCategory];
     RaceList m_monsterRaces;
 
     ThingTypePtr m_nullThingType;
@@ -106,6 +125,9 @@ private:
     std::unique_ptr<nlohmann::json> m_catalogContent;
     ThingTypeList m_proficiencyThingsCache;
     bool m_proficiencyThingsCacheDirty{ true };
+    std::array<uint16_t, ThingLastCategory> m_placeholderIds{};
+    std::unordered_set<uint32_t> m_reportedMissingThings;
+    std::unordered_map<uint32_t, uint16_t> m_legacyMapping;
 
 #ifdef FRAMEWORK_EDITOR
     ItemTypePtr m_nullItemType;

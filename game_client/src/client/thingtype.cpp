@@ -507,7 +507,7 @@ void ThingType::unserialize(const uint16_t clientId, const ThingCategory categor
             break;
         }
 
-        if (g_game.getClientVersion() >= 1000) {
+        if (g_game.getAssetVersion() >= 1000) {
             /* In 10.10+ all attributes from 16 and up were
              * incremented by 1 to make space for 16 as
              * "No Movement Animation" flag.
@@ -520,12 +520,12 @@ void ThingType::unserialize(const uint16_t clientId, const ThingCategory categor
                 attr = ThingAttrDefaultAction;
             } else if (attr > 16)
                 attr -= 1;
-        } else if (g_game.getClientVersion() >= 860) {
+        } else if (g_game.getAssetVersion() >= 860) {
             /* Default attribute values follow
              * the format of 8.6-9.86.
              * Therefore no changes here.
              */
-        } else if (g_game.getClientVersion() >= 780) {
+        } else if (g_game.getAssetVersion() >= 780) {
             /* In 7.80-8.54 all attributes from 8 and higher were
              * incremented by 1 to make space for 8 as
              * "Item Charges" flag.
@@ -536,11 +536,11 @@ void ThingType::unserialize(const uint16_t clientId, const ThingCategory categor
             }
             if (attr > 8)
                 attr -= 1;
-        } else if (g_game.getClientVersion() >= 755) {
+        } else if (g_game.getAssetVersion() >= 755) {
             /* In 7.55-7.72 attributes 23 is "Floor Change". */
             if (attr == 23)
                 attr = ThingAttrFloorChange;
-        } else if (g_game.getClientVersion() >= 740) {
+        } else if (g_game.getAssetVersion() >= 740) {
             /* In 7.4-7.5 attribute "Ground Border" did not exist
              * attributes 1-15 have to be adjusted.
              * Several other changes in the format.
@@ -585,7 +585,7 @@ void ThingType::unserialize(const uint16_t clientId, const ThingCategory categor
         switch (attr) {
             case ThingAttrDisplacement:
             {
-                if (g_game.getClientVersion() >= 755) {
+                if (g_game.getAssetVersion() >= 755) {
                     if (g_game.getFeature(Otc::GameNegativeOffset)) {
                         m_displacement.x = fin->get16();
                         m_displacement.y = fin->get16();
@@ -653,7 +653,7 @@ void ThingType::unserialize(const uint16_t clientId, const ThingCategory categor
         m_layers = fin->getU8();
         m_numPatternX = fin->getU8();
         m_numPatternY = fin->getU8();
-        if (g_game.getClientVersion() >= 755)
+        if (g_game.getAssetVersion() >= 755)
             m_numPatternZ = fin->getU8();
         else
             m_numPatternZ = 1;
@@ -1174,12 +1174,12 @@ void ThingType::serialize(const FileStreamPtr& fin)
 {
     for (int i = 0; i < ThingLastAttr; ++i) {
         int attr = i;
-        if (g_game.getClientVersion() >= 780) {
+        if (g_game.getAssetVersion() >= 780) {
             if (attr == ThingAttrChargeable)
                 attr = ThingAttrWritable;
             else if (attr >= ThingAttrWritable)
                 attr += 1;
-        } else if (g_game.getClientVersion() >= 1000) {
+        } else if (g_game.getAssetVersion() >= 1000) {
             if (attr == ThingAttrNoMoveAnimation)
                 attr = 16;
             else if (attr >= ThingAttrPickupable)

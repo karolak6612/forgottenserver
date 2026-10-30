@@ -42,6 +42,11 @@ local function tryLoadDatWithFallbacks(datPath)
 end
 
 local function getAssetVersion(protocolVersion)
+    local envVersion = tonumber(os.getenv('OTCLIENT_ASSET_VERSION') or '')
+    if envVersion and envVersion > 0 then
+        return envVersion
+    end
+
     local configured = g_settings.getInteger('asset-version')
     if configured and configured > 0 then
         return configured
@@ -53,9 +58,21 @@ local function load(version)
     local errorList = {}
     local assetVersion = getAssetVersion(version)
     local useLegacyAssets = assetVersion < 1281
+    g_game.setAssetVersion(assetVersion)
 
     if useLegacyAssets then
         g_game.enableFeature(GameLoadSprInsteadProtobuf)
+        -- DAT animation and sprite-width features are asset-format features,
+        -- not protocol features. Keep them aligned with the selected DAT.
+        if assetVersion < 960 then
+            g_game.disableFeature(GameSpritesU32)
+        end
+        if assetVersion < 1050 then
+            g_game.disableFeature(GameEnhancedAnimations)
+        end
+        if assetVersion < 1057 then
+            g_game.disableFeature(GameIdleAnimations)
+        end
     else
         g_game.disableFeature(GameLoadSprInsteadProtobuf)
     end
@@ -84,12 +101,21 @@ local function load(version)
 
         g_logger.setLevel(5)
         if not tryLoadDatWithFallbacks(datPath) then
-            errorList[#errorList + 1] = tr('Unable to load dat file, please place a valid dat in \'%s.dat\'', datPath)
+            local message = tr('Unable to load dat file, please place a valid dat in \'%s.dat\'', datPath)
+            errorList[#errorList + 1] = message
+            g_logger.error(message)
         end
         g_logger.setLevel(1)
 
         if not g_sprites.loadSpr(sprPath) then
-            errorList[#errorList + 1] = tr('Unable to load spr file, please place a valid spr in \'%s.spr\'', sprPath)
+            local message = tr('Unable to load spr file, please place a valid spr in \'%s.spr\'', sprPath)
+            errorList[#errorList + 1] = message
+            g_logger.error(message)
+        end
+
+        local mappingPath = string.format('/data/things/%d/mapping.json', assetVersion)
+        if g_resources.fileExists(mappingPath) and not g_things.loadLegacyMapping(mappingPath) then
+            g_logger.warning(string.format('[game_things.load()] Could not load %s', mappingPath))
         end
 
         if version >= 1281 then

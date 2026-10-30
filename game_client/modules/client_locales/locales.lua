@@ -75,16 +75,11 @@ function init()
     if userLocaleName ~= 'false' and setLocale(userLocaleName) then
         pdebug('Using configured locale: ' .. userLocaleName)
     else
+        -- Use English on a fresh profile instead of blocking startup with the
+        -- locale picker. The user can change the locale later through settings.
         setLocale(defaultLocaleName)
-        if g_app.hasUpdater() then
-            connect(g_app, {
-                onUpdateFinished = createWindow,
-            })
-        else
-            connect(g_app, {
-                onRun = createWindow,
-            })
-        end
+        g_settings.set('locale', defaultLocaleName)
+        pdebug('Defaulting locale to ' .. defaultLocaleName)
     end
 
     ProtocolGame.registerExtendedOpcode(ExtendedIds.Locale, onExtendedLocales)

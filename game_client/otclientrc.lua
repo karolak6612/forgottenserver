@@ -42,6 +42,35 @@ if os.getenv('OTCLIENT_TEST_AUTOLOGIN') == '1' then
             g_logger.info('Offline autologin firing')
             EnterGame.firstShow()
         end)
+
+        local attempts = 0
+        local function autoEnter()
+            if g_game.isOnline() then
+                return
+            end
+            if CharacterList and CharacterList.isVisible and CharacterList.isVisible() then
+                CharacterList.doLogin()
+                return
+            end
+            attempts = attempts + 1
+            if attempts < 30 then
+                scheduleEvent(autoEnter, 500)
+            end
+        end
+        scheduleEvent(autoEnter, 1000)
+
+        local smokeTicks = 0
+        local function smokeTick()
+            smokeTicks = smokeTicks + 1
+            local player = g_game.getLocalPlayer()
+            g_logger.info(string.format('SMOKE tick=%d online=%s character=%s position=%s',
+                smokeTicks, tostring(g_game.isOnline()), player and player:getName() or 'none',
+                player and tostring(player:getPosition()) or 'none'))
+            if smokeTicks < 12 then
+                scheduleEvent(smokeTick, 5000)
+            end
+        end
+        scheduleEvent(smokeTick, 5000)
     end
     g_logger.info('Offline autologin profile enabled')
 end
