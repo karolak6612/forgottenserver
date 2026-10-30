@@ -177,7 +177,7 @@ if (USE_SQLITE)
     install(DIRECTORY data DESTINATION .
         PATTERN "*.sqlite*" EXCLUDE)
     install(FILES config.lua.dist DESTINATION . RENAME config.lua)
-    install(FILES key.pem LICENSE README-OFFLINE.md schema_sqlite.sql DESTINATION .)
+    install(FILES key.pem LICENSE README-OFFLINE.md schema_sqlite.sql THIRD_PARTY_NOTICES.md DESTINATION .)
 
     set(CPACK_GENERATOR ZIP)
     set(CPACK_PACKAGE_NAME "tfs-offline")

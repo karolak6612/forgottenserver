@@ -33,6 +33,7 @@ tfs-offline/
   key.pem
   LICENSE
   README-OFFLINE.md
+  THIRD_PARTY_NOTICES.md
   schema_sqlite.sql        (optional, for debugging)
 ```
 
@@ -358,6 +359,7 @@ reconnect.
   - `key.pem`
   - `LICENSE`
   - `README-OFFLINE.md`
+  - `THIRD_PARTY_NOTICES.md`
   - optional `schema_sqlite.sql`
 - Add CPack or a packaging script that produces a zip.
 - Include third-party license notices where required.
