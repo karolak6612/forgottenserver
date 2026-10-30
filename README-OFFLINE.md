@@ -70,6 +70,52 @@ With the matching 7.4 OTB and map, the server loaded a 65,000x65,000 map with
 zero skipped items. The datapack scripts and `items.xml` are still 13.10, so
 this is a map/client compatibility workflow, not a full legacy datapack.
 
+## Native legacy client tests
+
+Do **not** mix a legacy client with the 13.10 `items.otb`. Every test uses one
+matching stack:
+
+```text
+server map + server items.otb + client Tibia.dat + Tibia.spr
+```
+
+Install the local assets once:
+
+```powershell
+tools\bootstrap_client_assets.ps1
+```
+
+Run a matching server profile:
+
+```powershell
+# 10.98, 8.60, 8.00, or 7.40
+tools\run_legacy_profile.ps1 -Version 1098
+```
+
+The runner backs up the 13.10 `items.otb`, copies the matching map/OTB, starts
+the server, and restores the 13.10 defaults when it stops. Use
+`-RunSeconds 45` for an automated run.
+
+Start the client with the same version:
+
+```powershell
+$env:OTCLIENT_ASSET_VERSION = '1098'
+game_client\otclient.exe
+```
+
+The client uses the selected DAT/SPR natively; it does not apply 13.10
+appearance metadata or cross-version item mappings.
+
+Automated client smoke test, with the matching server profile already running:
+
+```powershell
+tools\client_smoke_test.ps1 -AssetVersion 1098
+```
+
+The smoke script uses `OTCLIENT_TEST_PROFILE=1`; normal manual launches do not
+auto-login, auto-select a character, or exit. Tested native versions: 10.98,
+8.60, 8.00, 7.40.
+
 ## Useful options
 
 ```text
