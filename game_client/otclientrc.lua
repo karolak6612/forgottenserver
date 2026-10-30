@@ -13,7 +13,7 @@ if configuredAssetVersion and configuredAssetVersion > 0 and configuredAssetVers
 end
 
 if os.getenv('OTCLIENT_TEST_PROFILE') == '1' then
-    dofile(g_resources.getWorkDir() .. 'otclient_test_profile.lua')
+    dofile('otclient_test_profile.lua')
 end
 
 print 'Startup done :]'
