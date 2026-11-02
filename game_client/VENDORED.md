@@ -42,3 +42,15 @@ port patch if the upstream dependency still needs it, and commit the result as
 a normal change in this repository. Do not restore a nested `.git` directory or
 move the client assets outside `data/things/<version>/` and
 `data/sounds/<version>/`.
+
+## Local divergence from upstream
+
+- `vcpkg.json`: the `angle` dependency (Windows) is removed. Nothing in the
+  client consumes it - there is no `find_package(angle)` and no EGL/GLESv2
+  linkage outside the Android block - and its port cannot install here:
+  `vcpkg-get-python-packages` runs get-pip 24.2 under vcpkg's bundled Python
+  3.15, whose `typing` module no longer has `no_type_check_decorator`, so the
+  bootstrap aborts and takes every clean client dependency install with it.
+- `src/CMakeLists.txt`: the executable is written to `bin/` instead of the
+  source root, so the client tree holds no build output.
+- `CMakePresets.json`: build trees live in the repository-level `build/`.
