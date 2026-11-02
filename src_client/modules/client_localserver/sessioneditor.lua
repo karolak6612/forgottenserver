@@ -6,6 +6,11 @@ local window
 local problems
 local current
 local isNew = false
+-- True only while open() is putting a session into the fields. Setting a text
+-- field fires onTextChange, which collects every field back into `current`, so
+-- without this a half-filled window would write the fields still holding the
+-- session opened before straight into the session being opened.
+local filling = false
 
 --[[ id -> { label, filter, kind, hint }
 
@@ -133,17 +138,28 @@ function SessionEditor.open(session, creating)
     current.account = current.account or {}
     current.launch = current.launch or {}
 
-    local fields = window:getChildById('fields')
-    fields:getChildById('nameRow'):getChildById('name'):setText(current.name or current.id or '')
-
+    -- Read every value out before the first field is touched: `current` is what
+    -- collect() writes to, so reading it as we go would hand later fields the
+    -- values collect() has just pulled out of the fields not yet filled in.
+    local values = {}
     for id, path in pairs(FIELD_PATHS) do
-        setRowValue(id, current[path[1]][path[2]])
+        values[id] = current[path[1]][path[2]] or ''
     end
 
     local version = tonumber(current.client.assetVersion or 0) or 0
     if version <= 0 then
         version = LocalSession.versionFromDir(current.client.dir) or 1310
     end
+
+    filling = true
+
+    local fields = window:getChildById('fields')
+    fields:getChildById('nameRow'):getChildById('name'):setText(current.name or current.id or '')
+
+    for id, value in pairs(values) do
+        setRowValue(id, value)
+    end
+
     fields:getChildById('versionRow'):getChildById('assetVersion'):setCurrentOption(version, false)
 
     local ports = fields:getChildById('portsRow')
@@ -170,6 +186,7 @@ function SessionEditor.open(session, creating)
     window:raise()
     window:focus()
 
+    filling = false
     SessionEditor.check()
 end
 
@@ -192,6 +209,11 @@ end
 -- Picking a client folder fills in what that folder already contains; each
 -- value stays editable afterwards.
 function SessionEditor.onFieldChange(id)
+    -- open() is still filling the window in; the fields are not a session yet.
+    if filling then
+        return
+    end
+
     if id == 'clientDir' then
         local dir = rowValue('clientDir')
         if dir ~= '' then

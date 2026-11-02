@@ -192,12 +192,43 @@ function Widget:destroyChildren()
     self.order, self.byId, self.focused = {}, {}, nil
 end
 
-function Widget:setText(text) self.text = tostring(text) end
+-- A real UITextEdit fires onTextChange on every setText, including the ones a
+-- window performs while filling itself in. A stub that stays silent lets a
+-- window get away with reading state its own events have already changed.
+function Widget:setText(text)
+    self.text = tostring(text)
+    if self.onTextChange then
+        self.onTextChange(self, self.text)
+    end
+end
+
 function Widget:getText() return self.text end
 function Widget:setChecked(value) self.checked = value and true or false end
 function Widget:isChecked() return self.checked end
-function Widget:addOption(option) table.insert(self.options, option) end
-function Widget:setCurrentOption(option) self.text = tostring(option) end
+
+-- UIComboBox, as corelib implements it: the first option added becomes the
+-- current one, options are matched on their text with ==, and setCurrentOption
+-- does nothing whatsoever when nothing matches - the option shown before stays.
+function Widget:addOption(text, data)
+    table.insert(self.options, { text = text, data = data })
+    if #self.options == 1 then
+        self.currentIndex = 1
+        self:setText(text)
+    end
+end
+
+function Widget:setCurrentOption(text, dontSignal)
+    for index, option in ipairs(self.options) do
+        if option.text == text and self.currentIndex ~= index then
+            self.currentIndex = index
+            self:setText(text)
+            if not dontSignal and self.onOptionChange then
+                self.onOptionChange(self, text, option.data)
+            end
+            return
+        end
+    end
+end
 function Widget:setPlaceholder() end
 function Widget:setColor() end
 function Widget:setEnabled() end
@@ -452,6 +483,46 @@ if pickAndEdit(created[2]) then
     check('editor dir', getField('clientDir', 'value'), 'E:/clients/Tibia800')
     check('editor map', getField('serverMap', 'value'), 'E:/clients/Tibia800/world.otbm')
     check('editor character', getField('accountRow', 'accountCharacter'), 'Char800')
+end
+
+print('--- filling a second session leaves the first one alone')
+
+--[[ Reported against the real client: set 1098 up, then pick 740 and give it
+  740 paths, then open 1098 again and it holds 740 paths. open() filled the
+  fields one at a time and every write fired onFieldChange, which collected all
+  of them back, so the session being opened took on the values of the session
+  opened before it - field by field, in whatever order pairs() happened to use.
+]]
+LocalServer.show()
+if pickAndEdit(created[3]) then
+    typeSession('1098', 1098, 'E:/clients/Tibia1098')
+end
+
+LocalServer.show()
+if pickAndEdit(created[1]) then
+    check('740 opens on its own dir', getField('clientDir', 'value'), 'E:/clients/Tibia740')
+    typeSession('740', 740, 'E:/clients/Tibia740')
+end
+
+LocalServer.show()
+if pickAndEdit(created[3]) then
+    check('1098 reopened version', getField('versionRow', 'assetVersion'), '1098')
+    check('1098 reopened dir', getField('clientDir', 'value'), 'E:/clients/Tibia1098')
+    check('1098 reopened dat', getField('clientDat', 'value'), 'E:/clients/Tibia1098/Tibia.dat')
+    check('1098 reopened spr', getField('clientSpr', 'value'), 'E:/clients/Tibia1098/Tibia.spr')
+    check('1098 reopened map', getField('serverMap', 'value'), 'E:/clients/Tibia1098/world.otbm')
+    check('1098 reopened character', getField('accountRow', 'accountCharacter'), 'Char1098')
+    SessionEditor.hide()
+end
+
+local kept = stored(created[3])
+if not kept then
+    fail('session 1098 is no longer in the store')
+else
+    check('1098 on disk version', kept.client.assetVersion, 1098)
+    check('1098 on disk dir', kept.client.dir, 'E:/clients/Tibia1098')
+    check('1098 on disk map', kept.server.map, 'E:/clients/Tibia1098/world.otbm')
+    check('1098 on disk character', kept.account.character, 'Char1098')
 end
 
 print('--- update reaches only the selected session')
