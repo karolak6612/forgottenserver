@@ -89,3 +89,94 @@ jobs:
 
           kill -INT "$server_pid"
           wait "$server_pid"
+
+      # A launch session has to work without the client, and without copying
+      # anything into game_server/data. The 13.10 datapack files are used so
+      # the job needs no proprietary assets.
+      - name: Session launch contract
+        run: |
+          set -eu
+          work=$(mktemp -d)
+          cat > "$work/session.json" <<JSON
+          {
+            "schema": "otlocal.session/1",
+            "id": "ci-session",
+            "name": "CI session",
+            "protocol": 1310,
+            "client": { "dir": "$work/assets", "assetVersion": 1310 },
+            "server": {
+              "executable": "$PWD/game_server/build/Debug/tfs",
+              "workDir": "$PWD/game_server",
+              "itemsOtb": "$PWD/game_server/data/items/items.otb",
+              "map": "$PWD/game_server/data/world/forgotten.otbm",
+              "database": "$work/ci-session.sqlite",
+              "ports": { "game": 17272, "status": 17271, "http": 18280 }
+            },
+            "account": { "name": "1", "password": "1" },
+            "launch": { "manageServer": true, "autoLogin": false }
+          }
+          JSON
+
+          # The validator also covers the client half, which needs a dat/spr pair.
+          mkdir -p "$work/assets"
+          : > "$work/assets/Tibia.dat"
+          : > "$work/assets/Tibia.spr"
+          python3 tools/validate_session.py "$work/session.json"
+
+          cd game_server
+          ./build/Debug/tfs --offline --session="$work/session.json" \
+            --ready-file="$work/ready.json" --ready-token=ci-token \
+            --parent-pid=$$ > "$work/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 180); do
+            if [ -f "$work/ready.json" ]; then
+              break
+            fi
+            sleep 1
+          done
+
+          test -f "$work/ready.json" || { tail -40 "$work/server.log"; exit 1; }
+          python3 - "$work/ready.json" <<'PY'
+          import json, sys
+          record = json.load(open(sys.argv[1]))
+          assert record["status"] == "ready", record
+          assert record["token"] == "ci-token", record
+          assert record["map"].endswith("forgotten.otbm"), record
+          print("ready record ok:", record["map"])
+          PY
+
+          response=$(curl --fail --silent --show-error \
+            -H 'Content-Type: application/json' \
+            -d '{"type":"login","email":"1","password":"1"}' \
+            http://127.0.0.1:18280/)
+          echo "$response" | grep -q '"name":"Sorcerer"'
+
+          # Nothing may have been copied into the datapack.
+          git -C .. diff --quiet -- game_server/data || {
+            echo "the session run modified game_server/data"
+            git -C .. status --porcelain -- game_server/data
+            exit 1
+          }
+
+          kill -INT "$server_pid"
+          wait "$server_pid" || true
+
+          # A server whose launcher is already gone must stop by itself.
+          ./build/Debug/tfs --offline --session="$work/session.json" \
+            --ready-file="$work/orphan.json" --ready-token=orphan \
+            --parent-pid=999999999 > "$work/orphan.log" 2>&1 &
+          orphan_pid=$!
+          for _ in $(seq 1 180); do
+            if ! kill -0 "$orphan_pid" 2>/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          if kill -0 "$orphan_pid" 2>/dev/null; then
+            echo "server kept running with --parent-pid pointing at a dead process"
+            kill -9 "$orphan_pid" || true
+            exit 1
+          fi
+          echo "parent-pid watchdog ok"
