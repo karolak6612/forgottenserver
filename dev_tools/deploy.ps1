@@ -100,6 +100,20 @@ if (-not (Test-Path $config)) {
     }
 }
 
+# This tree is an offline server, so say so in its own config rather than
+# relying on every caller passing --offline. Without it the SQLite schema is
+# never created and the demo account never seeded, so a double-clicked
+# tfs.exe comes up with no accounts and every login is rejected. It also
+# forces loopback binding, which a portable tree should not leave to chance.
+if (Test-Path $config) {
+    $text = Get-Content $config -Raw
+    if ($text -match '(?m)^\s*offlineMode\s*=\s*false') {
+        $text = $text -replace '(?m)^(\s*)offlineMode\s*=\s*false', '$1offlineMode = true'
+        Set-Content -Path $config -Value $text -Encoding ascii -NoNewline
+        Write-Host "    set offlineMode = true in config.lua"
+    }
+}
+
 $clientExe = Join-Path $target 'otclient.exe'
 $serverExe = Join-Path $serverTarget 'tfs.exe'
 
