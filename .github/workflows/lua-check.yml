@@ -8,14 +8,14 @@ on:
 
     paths:
       - .github/workflows/lua-check.yml
-      - game_server/config.lua.dist
-      - "game_server/data/**.lua"
+      - src_server/config.lua.dist
+      - "src_server/data/**.lua"
 
   pull_request:
     paths:
       - .github/workflows/lua-check.yml
-      - game_server/config.lua.dist
-      - "game_server/data/**.lua"
+      - src_server/config.lua.dist
+      - "src_server/data/**.lua"
 
 jobs:
   luac:
@@ -28,7 +28,7 @@ jobs:
           luaVersion: "5.4"
 
       - name: Test Lua syntax
-        run: find game_server/data/ -name '*.lua' -print0 | xargs -0 -n1 luac -p
+        run: find src_server/data/ -name '*.lua' -print0 | xargs -0 -n1 luac -p
 
   lint:
     runs-on: ubuntu-latest
@@ -41,7 +41,7 @@ jobs:
         run: luarocks install luacheck
 
       - name: Run Luacheck
-        run: luacheck game_server/data game_server/config.lua.dist || true
+        run: luacheck src_server/data src_server/config.lua.dist || true
 
   format:
     runs-on: ubuntu-latest

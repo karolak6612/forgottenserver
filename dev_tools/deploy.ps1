@@ -25,8 +25,8 @@
     Install what is already built instead of building first.
 
 .EXAMPLE
-    tools\deploy.ps1
-    tools\deploy.ps1 -Clean
+    dev_tools\deploy.ps1
+    dev_tools\deploy.ps1 -Clean
 #>
 param(
     [switch]$Clean,
@@ -36,11 +36,11 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
-$serverSource = Join-Path $root 'game_server'
-$clientSource = Join-Path $root 'game_client'
+$serverSource = Join-Path $root 'src_server'
+$clientSource = Join-Path $root 'src_client'
 $serverBuild = Join-Path $root 'build\server'
 $clientBuild = Join-Path $root 'build\client-windows-release'
-$target = Join-Path $root 'bin'
+$target = Join-Path $root 'game'
 $serverTarget = Join-Path $target 'tfs_server'
 
 if (-not $env:VCPKG_ROOT) {

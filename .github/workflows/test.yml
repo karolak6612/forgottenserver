@@ -39,12 +39,12 @@ jobs:
         run: |
           sudo apt update -qq
           sudo apt install -yqq mariadb-client
-          mysql -h 0.0.0.0 -u forgottenserver -pforgottenserver forgottenserver < game_server/schema.sql
+          mysql -h 0.0.0.0 -u forgottenserver -pforgottenserver forgottenserver < src_server/schema.sql
 
       - name: Build with CMake
         uses: lukka/run-cmake@v10
         with:
-          cmakeListsTxtPath: ${{ github.workspace }}/game_server/CMakeLists.txt
+          cmakeListsTxtPath: ${{ github.workspace }}/src_server/CMakeLists.txt
           buildPreset: vcpkg
           buildPresetAdditionalArgs: "['--config', 'Debug']"
           configurePreset: vcpkg

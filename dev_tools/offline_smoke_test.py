@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/game/env python3
 """Start the offline server, verify local login/listeners, and stop it."""
 
 from __future__ import annotations

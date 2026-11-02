@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Uses the server's path overrides, so nothing is copied into or restored
-    from game_server\data. Each profile also gets its own SQLite database, so
+    from src_server\data. Each profile also gets its own SQLite database, so
     switching profiles cannot resurrect a character at a position that only
     exists on another map.
 #>
@@ -24,8 +24,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$server = Join-Path $root 'game_server'
-$legacyRoot = Join-Path $root 'game_client\test_clients'
+$server = Join-Path $root 'src_server'
+$legacyRoot = Join-Path $root 'src_client\test_clients'
 
 $profiles = @{
     '740'  = @{ Dir = 'Tibia740';  Map = 'Tibia74.otbm' }
@@ -122,7 +122,7 @@ try {
     Write-Host "  otb:   $($ready.itemsOtb.path) (v$($ready.itemsOtb.major).$($ready.itemsOtb.minor).$($ready.itemsOtb.build))"
     Write-Host "  login: 127.0.0.1:$($ready.httpPort)  protocol $($ready.protocol.version)"
     Write-Host "  db:    $databasePath"
-    Write-Host "  client: game_client\bin\otclient.exe --asset-version=$Version"
+    Write-Host "  client: src_client\game\otclient.exe --asset-version=$Version"
     if ($ShowServer) {
         Write-Host '  server output: visible console window'
     } else {
@@ -140,5 +140,5 @@ try {
         Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
     }
     Remove-Item $readyPath, $pidPath -Force -ErrorAction SilentlyContinue
-    Write-Host 'Server stopped. Nothing in game_server\data was modified.'
+    Write-Host 'Server stopped. Nothing in src_server\data was modified.'
 }

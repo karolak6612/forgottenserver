@@ -20,10 +20,10 @@
 x64/
 build/
 build-*/
-# The portable runtime tree, produced by tools/deploy.ps1. Everything in it is
+# The portable runtime tree, produced by dev_tools/deploy.ps1. Everything in it is
 # a copy of something that is either built or tracked elsewhere.
 [Bb]in/
-/bin/
+/game/
 [Oo]bj/
 cmake-build-*/
 vcpkg_installed/
@@ -188,7 +188,7 @@ pip-log.txt
 #############
 ## TFS / OT
 #############
-/game_server/config.lua
+/src_server/config.lua
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
@@ -202,17 +202,17 @@ server.pid
 # Launch session artifacts (ready records, launch traces, saved sessions)
 otlocal-*.json
 *.trace
-/game_client/sessions/
+/src_client/sessions/
 
 # Legacy client profile artifacts (local-only assets)
 config-legacy-*.lua
 legacy-coverage.json
 otclient-smoke.json
-game_server/data/world/Tibia74*.otbm
-game_server/data/world/Tibia74-*.xml
-game_server/data/world/realmap*.otbm
-game_server/data/world/realmap-*.xml
-game_server/data/world/realera*.otbm
-game_server/data/world/realera-*.xml
-game_server/data/world/1098*.otbm
-game_server/data/world/1098-*.xml
+src_server/data/world/Tibia74*.otbm
+src_server/data/world/Tibia74-*.xml
+src_server/data/world/realmap*.otbm
+src_server/data/world/realmap-*.xml
+src_server/data/world/realera*.otbm
+src_server/data/world/realera-*.xml
+src_server/data/world/1098*.otbm
+src_server/data/world/1098-*.xml

@@ -5,8 +5,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$thingsRoot = Join-Path $root 'game_client\data\things'
-$legacyRoot = Join-Path $root 'game_client\test_clients'
+$thingsRoot = Join-Path $root 'src_client\data\things'
+$legacyRoot = Join-Path $root 'src_client\test_clients'
 $metadataVersion = '13.10.12892'
 $metadataBase = "https://raw.githubusercontent.com/dudantas/tibia-client/$metadataVersion"
 $metadataDir = Join-Path $thingsRoot '1310'

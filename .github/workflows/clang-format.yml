@@ -9,13 +9,13 @@ on:
     paths:
       - .clang-format
       - .github/workflows/clang-format.yml
-      - game_server/src/**
+      - src_server/src/**
 
   pull_request:
     paths:
       - .clang-format
       - .github/workflows/clang-format.yml
-      - game_server/src/**
+      - src_server/src/**
 
   workflow_dispatch:
 
@@ -42,4 +42,4 @@ jobs:
         run: pipx install clang-format==19.1.7
 
       - name: Check code style
-        run: clang-format -n -style=file --Werror game_server/src/*.{cpp,h}
+        run: clang-format -n -style=file --Werror src_server/src/*.{cpp,h}

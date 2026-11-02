@@ -1,5 +1,5 @@
-#!/usr/bin/env python3
-"""Generate game_client/data/asset-families.json.
+#!/usr/game/env python3
+"""Generate src_client/data/asset-families.json.
 
 The OTClient DAT loader does not check DAT signatures. It selects the DAT
 layout with ranged thresholds in src/client/thingtype.cpp:
@@ -18,8 +18,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GAME_LUA = ROOT / "game_client" / "modules" / "gamelib" / "game.lua"
-OUT = ROOT / "game_client" / "data" / "asset-families.json"
+GAME_LUA = ROOT / "src_client" / "modules" / "gamelib" / "game.lua"
+OUT = ROOT / "src_client" / "data" / "asset-families.json"
 
 # Keep in sync with src/client/thingtype.cpp (getAssetVersion branches).
 LAYOUTS = [740, 755, 780, 860, 1000, 1281]
@@ -77,7 +77,7 @@ def main() -> None:
         })
 
     manifest = {
-        "generatedFrom": "game_client/modules/gamelib/game.lua + src/client/thingtype.cpp",
+        "generatedFrom": "src_client/modules/gamelib/game.lua + src/client/thingtype.cpp",
         "note": (
             "Range support means the DAT layout is understood. Rendering still "
             "requires that exact version's Tibia.dat/Tibia.spr pair; there is no "

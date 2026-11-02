@@ -1,5 +1,5 @@
 param(
-    [string]$LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'game_client\otclient.log'),
+    [string]$LogPath = (Join-Path (Split-Path -Parent $PSScriptRoot) 'src_client\otclient.log'),
     [string]$OutFile = (Join-Path (Split-Path -Parent $PSScriptRoot) 'legacy-coverage.json')
 )
 

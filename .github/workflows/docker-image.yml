@@ -43,7 +43,7 @@ jobs:
         uses: docker/build-push-action@v7
         if: github.ref_type == 'tag'
         with:
-          file: game_server/Dockerfile
+          file: src_server/Dockerfile
           push: true
           tags: ghcr.io/${{ github.repository }}:${{ github.ref_name }}
 
@@ -51,6 +51,6 @@ jobs:
         uses: docker/build-push-action@v7
         if: github.event_name == 'pull_request' || github.ref_type == 'branch'
         with:
-          file: game_server/Dockerfile
+          file: src_server/Dockerfile
           push: ${{ github.event_name != 'pull_request' }}
           tags: ghcr.io/${{ github.repository }}:latest

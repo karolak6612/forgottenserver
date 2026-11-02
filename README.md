@@ -5,7 +5,7 @@ without a MySQL/MariaDB service and binds all listeners to `127.0.0.1`.
 
 ## Run
 
-1. Run the server from `game_server/`, where `data/`, `key.pem`, `config.lua`
+1. Run the server from `src_server/`, where `data/`, `key.pem`, `config.lua`
    and `schema_sqlite.sql` live.
 2. Run:
 
@@ -62,8 +62,8 @@ To load a map from a different client version, use the matching client-specific
 `items.otb` as well:
 
 ```text
---items-otb=game_client/test_clients/Tibia740/items.otb
---map-file=game_client/test_clients/Tibia740/Tibia74.otbm
+--items-otb=src_client/test_clients/Tibia740/items.otb
+--map-file=src_client/test_clients/Tibia740/Tibia74.otbm
 ```
 
 With the matching 7.4 OTB and map, the server loaded a 65,000x65,000 map with
@@ -82,19 +82,19 @@ server map + server items.otb + client Tibia.dat + Tibia.spr
 Install the local assets once:
 
 ```powershell
-tools\bootstrap_client_assets.ps1
+dev_tools\bootstrap_client_assets.ps1
 ```
 
 Run a matching server profile:
 
 ```powershell
 # 10.98, 8.60, 8.00, or 7.40
-tools\run_legacy_profile.ps1 -Version 1098
+dev_tools\run_legacy_profile.ps1 -Version 1098
 ```
 
 The runner points the server at the matching map and `items.otb` with
 `--map-file` / `--items-otb`, and gives each profile its own SQLite database.
-Nothing in `game_server/data` is copied, overwritten or restored. Use
+Nothing in `src_server/data` is copied, overwritten or restored. Use
 `-RunSeconds 45` for an automated run, or `-ShowServer` to see the server
 console instead of the hidden log file (`%TEMP%\tfs-legacy-<version>.log`).
 
@@ -102,7 +102,7 @@ Start the client with the same version:
 
 ```powershell
 $env:OTCLIENT_ASSET_VERSION = '1098'
-game_client\otclient.exe
+src_client\otclient.exe
 ```
 
 In the login window use host `127.0.0.1`, port **8080** (the HTTP login port),
@@ -115,7 +115,7 @@ appearance metadata or cross-version item mappings.
 Automated login (no clicking, no env vars needed):
 
 ```powershell
-game_client\otclient.exe --autologin --asset-version=740
+src_client\otclient.exe --autologin --asset-version=740
 ```
 
 Options (defaults: `127.0.0.1:8080`, account `1`, password `1`, protocol `1310`,
@@ -136,13 +136,13 @@ first character):
 Automated client smoke test, with the matching server profile already running:
 
 ```powershell
-tools\client_smoke_test.ps1 -AssetVersion 1098
+dev_tools\client_smoke_test.ps1 -AssetVersion 1098
 ```
 
 ### Supported asset families
 
 The DAT loader has no signature whitelist; it selects the layout with ranged
-thresholds. `game_client/data/asset-families.json` maps all 151 client versions
+thresholds. `src_client/data/asset-families.json` maps all 151 client versions
 the OTClient advertises to their layout family:
 
 | Layout family | Versions | Locally tested |
@@ -163,7 +163,7 @@ folder is missing.
 Regenerate the manifest with:
 
 ```powershell
-python tools\generate_asset_families.py
+python dev_tools\generate_asset_families.py
 ```
 
 Normal manual launches have no `--autologin` and never auto-login, auto-select a
@@ -173,11 +173,11 @@ Every ID the selected DAT cannot render is replaced with a placeholder and
 logged once. Summarize a session with:
 
 ```powershell
-tools\legacy_coverage_report.ps1
+dev_tools\legacy_coverage_report.ps1
 ```
 
 It writes `legacy-coverage.json` with the missing item/creature/effect/missile
-IDs, invalid item IDs, and placeholder outfits seen in `game_client\otclient.log`.
+IDs, invalid item IDs, and placeholder outfits seen in `src_client\otclient.log`.
 
 ## Useful options
 
@@ -240,27 +240,27 @@ The client can run the entire flow - mount the assets, start the server, wait
 for the ready record, log in:
 
 ```text
-game_client/otclient.exe --session=C:/sessions/tibia-740.json
+src_client/otclient.exe --session=C:/sessions/tibia-740.json
 ```
 
 Or pick assets without a session file at all:
 
 ```text
-game_client/otclient.exe --client-dir=E:/clients/Tibia740 --asset-version=740
+src_client/otclient.exe --client-dir=E:/clients/Tibia740 --asset-version=740
 ```
 
-Schema, handshake and the editor integration: [`launch/README.md`](launch/README.md).
+Schema, handshake and the editor integration: [`session/README.md`](session/README.md).
 
 Checks:
 
 ```text
-python tools/validate_session.py launch/examples/tibia-740.json
-python tools/session_smoke_test.py
+python dev_tools/validate_session.py session/examples/tibia-740.json
+python dev_tools/session_smoke_test.py
 ```
 
 ## Building
 
-Use the offline presets, from `game_server/`:
+Use the offline presets, from `src_server/`:
 
 ```text
 cmake --preset offline
@@ -278,6 +278,6 @@ cmake --build --preset offline-tests --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
 
-(also from `game_server/`)
+(also from `src_server/`)
 
 The default CMake presets still build the MySQL/MariaDB backend.

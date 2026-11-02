@@ -7,25 +7,25 @@ on:
       - v*
     paths:
       - .github/workflows/offline.yml
-      - game_server/CMakeLists.txt
-      - game_server/CMakePresets.json
-      - game_server/vcpkg.json
-      - game_server/schema.sql
-      - game_server/schema_sqlite.sql
-      - game_server/src/**
-      - game_server/data/**
-      - tools/**
+      - src_server/CMakeLists.txt
+      - src_server/CMakePresets.json
+      - src_server/vcpkg.json
+      - src_server/schema.sql
+      - src_server/schema_sqlite.sql
+      - src_server/src/**
+      - src_server/data/**
+      - dev_tools/**
   pull_request:
     paths:
       - .github/workflows/offline.yml
-      - game_server/CMakeLists.txt
-      - game_server/CMakePresets.json
-      - game_server/vcpkg.json
-      - game_server/schema.sql
-      - game_server/schema_sqlite.sql
-      - game_server/src/**
-      - game_server/data/**
-      - tools/**
+      - src_server/CMakeLists.txt
+      - src_server/CMakePresets.json
+      - src_server/vcpkg.json
+      - src_server/schema.sql
+      - src_server/schema_sqlite.sql
+      - src_server/src/**
+      - src_server/data/**
+      - dev_tools/**
 
 jobs:
   offline:
@@ -43,22 +43,22 @@ jobs:
         uses: lukka/run-vcpkg@v11
 
       - name: Check schema parity
-        run: python3 tools/check_schema_parity.py
+        run: python3 dev_tools/check_schema_parity.py
 
       - name: Configure offline build
-        working-directory: game_server
+        working-directory: src_server
         run: cmake --preset offline-tests
 
       - name: Build offline build
-        working-directory: game_server
+        working-directory: src_server
         run: cmake --build --preset offline-tests --config Debug
 
       - name: Run tests
-        working-directory: game_server
+        working-directory: src_server
         run: ctest --test-dir ../build/server -C Debug --output-on-failure
 
       - name: Offline server smoke test
-        working-directory: game_server
+        working-directory: src_server
         run: |
           rm -f ready.json
           ./../build/server/Debug/tfs --offline --ready-file=ready.json \
@@ -91,7 +91,7 @@ jobs:
           wait "$server_pid"
 
       # A launch session has to work without the client, and without copying
-      # anything into game_server/data. The 13.10 datapack files are used so
+      # anything into src_server/data. The 13.10 datapack files are used so
       # the job needs no proprietary assets.
       - name: Session launch contract
         run: |
@@ -106,9 +106,9 @@ jobs:
             "client": { "dir": "$work/assets", "assetVersion": 1310 },
             "server": {
               "executable": "$PWD/build/server/Debug/tfs",
-              "workDir": "$PWD/game_server",
-              "itemsOtb": "$PWD/game_server/data/items/items.otb",
-              "map": "$PWD/game_server/data/world/forgotten.otbm",
+              "workDir": "$PWD/src_server",
+              "itemsOtb": "$PWD/src_server/data/items/items.otb",
+              "map": "$PWD/src_server/data/world/forgotten.otbm",
               "database": "$work/ci-session.sqlite",
               "ports": { "game": 17272, "status": 17271, "http": 18280 }
             },
@@ -121,9 +121,9 @@ jobs:
           mkdir -p "$work/assets"
           : > "$work/assets/Tibia.dat"
           : > "$work/assets/Tibia.spr"
-          python3 tools/validate_session.py "$work/session.json"
+          python3 dev_tools/validate_session.py "$work/session.json"
 
-          cd game_server
+          cd src_server
           ./../build/server/Debug/tfs --offline --session="$work/session.json" \
             --ready-file="$work/ready.json" --ready-token=ci-token \
             --parent-pid=$$ > "$work/server.log" 2>&1 &
@@ -154,9 +154,9 @@ jobs:
           echo "$response" | grep -q '"name":"Sorcerer"'
 
           # Nothing may have been copied into the datapack.
-          git -C .. diff --quiet -- game_server/data || {
-            echo "the session run modified game_server/data"
-            git -C .. status --porcelain -- game_server/data
+          git -C .. diff --quiet -- src_server/data || {
+            echo "the session run modified src_server/data"
+            git -C .. status --porcelain -- src_server/data
             exit 1
           }
 

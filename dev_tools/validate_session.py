@@ -1,12 +1,12 @@
-#!/usr/bin/env python3
-"""Validate a launch session file (see launch/README.md).
+#!/usr/game/env python3
+"""Validate a launch session file (see session/README.md).
 
 Checks the schema version, the client asset fields, that the DAT layout version
 is determinable, and that every path the session names actually exists. Prints
 one line per problem and exits non-zero if any were found.
 
-    python tools/validate_session.py session.json
-    python tools/validate_session.py session.json --json   # resolved session
+    python dev_tools/validate_session.py session.json
+    python dev_tools/validate_session.py session.json --json   # resolved session
 """
 
 from __future__ import annotations
@@ -21,10 +21,10 @@ from pathlib import Path
 SCHEMA = "otlocal.session/1"
 
 ROOT = Path(__file__).resolve().parent.parent
-# ${CLIENT} points at the portable tree from tools/deploy.ps1 when it exists,
+# ${CLIENT} points at the portable tree from dev_tools/deploy.ps1 when it exists,
 # and at the source tree otherwise, so a session validates either way.
-DIST = ROOT / "bin"
-CLIENT_SOURCE = ROOT / "game_client"
+DIST = ROOT / "game"
+CLIENT_SOURCE = ROOT / "src_client"
 
 # Paths under "server" that must exist when named, and the flag each maps to.
 SERVER_FILES = {

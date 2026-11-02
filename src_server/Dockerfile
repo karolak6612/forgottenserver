@@ -10,9 +10,9 @@ RUN apk add --no-cache \
   pugixml-dev \
   samurai
 
-COPY game_server/cmake /usr/src/forgottenserver/cmake/
-COPY game_server/src /usr/src/forgottenserver/src/
-COPY game_server/CMakeLists.txt game_server/CMakePresets.json /usr/src/forgottenserver/
+COPY src_server/cmake /usr/src/forgottenserver/cmake/
+COPY src_server/src /usr/src/forgottenserver/src/
+COPY src_server/CMakeLists.txt src_server/CMakePresets.json /usr/src/forgottenserver/
 WORKDIR /usr/src/forgottenserver
 RUN cmake --preset default -DUSE_LUAJIT=ON && cmake --build --config RelWithDebInfo --preset default
 
@@ -28,11 +28,11 @@ RUN apk add --no-cache \
   openssl \
   pugixml
 
-COPY --from=build /usr/src/forgottenserver/build/RelWithDebInfo/tfs /bin/tfs
-COPY game_server/data /srv/data/
-COPY LICENSE README.md game_server/*.dist game_server/*.sql game_server/key.pem /srv/
+COPY --from=build /usr/src/forgottenserver/build/RelWithDebInfo/tfs /game/tfs
+COPY src_server/data /srv/data/
+COPY LICENSE README.md src_server/*.dist src_server/*.sql src_server/key.pem /srv/
 
 EXPOSE 7171 7172
 WORKDIR /srv
 VOLUME /srv
-ENTRYPOINT ["/bin/tfs"]
+ENTRYPOINT ["/game/tfs"]

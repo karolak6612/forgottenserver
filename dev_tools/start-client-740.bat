@@ -2,7 +2,7 @@
 title OTClient (7.40 assets)
 cd /d "%~dp0..\bin"
 if not exist otclient.exe (
-    echo The portable tree is not built yet. Run tools\deploy.ps1 first.
+    echo The portable tree is not built yet. Run dev_tools\deploy.ps1 first.
     pause
     exit /b 1
 )

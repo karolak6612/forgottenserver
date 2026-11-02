@@ -73,6 +73,17 @@ local function browse(id)
         return
     end
 
+    -- A path inside the client's own tree is stored as a token, so the session
+    -- keeps working when the tree is moved or renamed.
+    local clientDir = (g_resources.getWorkDir() or ''):gsub('[/\\]$', '')
+    if clientDir ~= '' then
+        local normalised = picked:gsub('\\', '/')
+        local prefix = clientDir:gsub('\\', '/')
+        if normalised:lower():starts(prefix:lower() .. '/') then
+            picked = '${CLIENT}/' .. normalised:sub(#prefix + 2)
+        end
+    end
+
     setRowValue(id, picked)
     SessionEditor.onFieldChange(id)
 end

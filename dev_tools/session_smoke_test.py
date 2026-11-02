@@ -1,10 +1,10 @@
-#!/usr/bin/env python3
+#!/usr/game/env python3
 """Launch the server from a session file and verify the launch contract.
 
 Checks, in order:
 
   1. the server starts from the session's own items.otb / map, with nothing
-     copied into game_server/data,
+     copied into src_server/data,
   2. it reports readiness through the ready file, with the token echoed back,
   3. the HTTP login works and lists the seeded characters,
   4. every listener is loopback-only,
@@ -14,9 +14,9 @@ With --with-client it also runs the client against the same session and asserts
 that it reached the game world. That half needs a desktop session the client can
 render in, so it is off by default.
 
-    python tools/session_smoke_test.py                       # built-in 7.40 session
-    python tools/session_smoke_test.py --session my.json     # your own
-    python tools/session_smoke_test.py --with-client
+    python dev_tools/session_smoke_test.py                       # built-in 7.40 session
+    python dev_tools/session_smoke_test.py --session my.json     # your own
+    python dev_tools/session_smoke_test.py --with-client
 """
 
 from __future__ import annotations
@@ -36,12 +36,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = "otlocal.session/1"
 
-# Prefer the portable tree from tools/deploy.ps1 - that is what ships, so that
+# Prefer the portable tree from dev_tools/deploy.ps1 - that is what ships, so that
 # is what should be tested. Fall back to the source trees when it is absent.
-DIST = ROOT / "bin"
+DIST = ROOT / "game"
 DIST_SERVER = DIST / "tfs_server"
-SERVER = DIST_SERVER if (DIST_SERVER / "data").is_dir() else ROOT / "game_server"
-CLIENT = DIST if (DIST / "init.lua").is_file() else ROOT / "game_client"
+SERVER = DIST_SERVER if (DIST_SERVER / "data").is_dir() else ROOT / "src_server"
+CLIENT = DIST if (DIST / "init.lua").is_file() else ROOT / "src_client"
 
 
 def free_port() -> int:
@@ -60,7 +60,7 @@ def tail(path: Path, lines: int = 60) -> str:
 def default_session(work: Path) -> Path:
     """A 7.40 session built from the checked-in test client folder."""
     # Local test assets are never deployed, so they come from the source tree.
-    assets = ROOT / "game_client" / "test_clients" / "Tibia740"
+    assets = ROOT / "src_client" / "test_clients" / "Tibia740"
     missing = [
         str(path)
         for path in (assets / "Tibia.dat", assets / "Tibia.spr", assets / "items.otb", assets / "Tibia74.otbm")
@@ -74,10 +74,10 @@ def default_session(work: Path) -> Path:
 
     executable = next((candidate for candidate in (
         SERVER / "tfs.exe", SERVER / "tfs",
-        SERVER / "bin" / "tfs.exe", SERVER / "bin" / "tfs",
+        SERVER / "game" / "tfs.exe", SERVER / "game" / "tfs",
     ) if candidate.is_file()), None)
     if executable is None:
-        raise SystemExit(f"server executable not found under {SERVER}; run tools/deploy.ps1 first")
+        raise SystemExit(f"server executable not found under {SERVER}; run dev_tools/deploy.ps1 first")
 
     session = {
         "schema": SCHEMA,
@@ -175,10 +175,10 @@ def require_loopback_only(ports: list[int]) -> None:
 def run_client(session_path: Path, work: Path, timeout: float) -> dict:
     client = next((candidate for candidate in (
         CLIENT / ("otclient.exe" if os.name == "nt" else "otclient"),
-        CLIENT / "bin" / ("otclient.exe" if os.name == "nt" else "otclient"),
+        CLIENT / "game" / ("otclient.exe" if os.name == "nt" else "otclient"),
     ) if candidate.is_file()), None)
     if client is None:
-        raise SystemExit(f"client executable not found under {CLIENT}; run tools/deploy.ps1 first")
+        raise SystemExit(f"client executable not found under {CLIENT}; run dev_tools/deploy.ps1 first")
 
     result = work / "client-result.json"
     log = work / "client.log"

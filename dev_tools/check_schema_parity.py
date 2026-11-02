@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/game/env python3
 """Check that the MySQL and SQLite schemas describe the same tables/columns."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVER = ROOT / "game_server"
+SERVER = ROOT / "src_server"
 
 TABLE_RE = re.compile(r"^\s*CREATE TABLE (?:IF NOT EXISTS )?`?([A-Za-z0-9_]+)`?\s*\(", re.IGNORECASE)
 COLUMN_RE = re.compile(r"^\s*`([A-Za-z0-9_]+)`\s+")

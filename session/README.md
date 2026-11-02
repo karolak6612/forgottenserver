@@ -4,8 +4,8 @@ A **session** is one JSON file describing an offline test: which client assets
 to render with, and which files the server should start from. It is the contract
 between three programs:
 
-- the OTClient session menu (`game_client/`),
-- the server (`game_server/`),
+- the OTClient session menu (`src_client/`),
+- the server (`src_server/`),
 - an external editor such as Remere's Map Editor Redux.
 
 Schema: [`session.schema.json`](session.schema.json) · version `otlocal.session/1`
@@ -22,7 +22,7 @@ Schema: [`session.schema.json`](session.schema.json) · version `otlocal.session
     "assetVersion": 740
   },
   "server": {
-    "executable": "E:/Github/forgottenserver/game_server/build/RelWithDebInfo/tfs.exe",
+    "executable": "E:/Github/forgottenserver/src_server/build/RelWithDebInfo/tfs.exe",
     "itemsOtb": "E:/clients/Tibia740/items.otb",
     "map": "E:/clients/Tibia740/Tibia74.otbm"
   },
@@ -48,7 +48,7 @@ into:
 {
   "schema": "otlocal.session/1",
   "id": "default",
-  "server": { "executable": "E:/.../game_server/build/RelWithDebInfo/tfs.exe" }
+  "server": { "executable": "E:/.../src_server/build/RelWithDebInfo/tfs.exe" }
 }
 ```
 
@@ -66,7 +66,7 @@ A bare relative path resolves against the session file, so an editor can write
 a session next to the files it refers to and the whole folder stays movable.
 
 `${CLIENT}` is what makes a deployed tree portable: the client written by
-`tools/deploy.ps1` keeps its sessions beside its own executable, and its
+`dev_tools/deploy.ps1` keeps its sessions beside its own executable, and its
 default session names the bundled server as `${CLIENT}/tfs_server/tfs.exe`, so
 no drive letter is ever stored and the tree can be copied anywhere.
 
@@ -198,7 +198,7 @@ In both shapes the editor writes exactly one file and never has to template a
 ## Validating
 
 ```powershell
-python tools\validate_session.py launch\examples\tibia-740.json
+python dev_tools\validate_session.py launch\examples\tibia-740.json
 ```
 
 Checks the schema version, the required client fields, that `assetVersion` is

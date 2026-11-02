@@ -8,7 +8,7 @@
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$client = Join-Path $root 'game_client\otclient.exe'
+$client = Join-Path $root 'src_client\otclient.exe'
 if (!(Test-Path $client)) {
     throw "Client executable not found: $client"
 }
@@ -33,7 +33,7 @@ $launchArgs = @(
 
 $out = Join-Path $env:TEMP "otclient-smoke-$AssetVersion.out.log"
 $err = Join-Path $env:TEMP "otclient-smoke-$AssetVersion.err.log"
-$process = Start-Process -FilePath $client -WorkingDirectory (Join-Path $root 'game_client') `
+$process = Start-Process -FilePath $client -WorkingDirectory (Join-Path $root 'src_client') `
     -ArgumentList $launchArgs -PassThru -WindowStyle Hidden `
     -RedirectStandardOutput $out -RedirectStandardError $err
 
@@ -45,7 +45,7 @@ try {
 
     if (!(Test-Path $smokeFile)) {
         $tail = ''
-        $log = Join-Path $root 'game_client\otclient.log'
+        $log = Join-Path $root 'src_client\otclient.log'
         if (Test-Path $log) {
             $tail = (Get-Content $log -Tail 40) -join "`n"
         }

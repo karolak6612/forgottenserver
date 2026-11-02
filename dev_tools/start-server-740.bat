@@ -1,8 +1,8 @@
 @echo off
 title The Forgotten Server (portable tree)
-cd /d "%~dp0..\bin\tfs_server"
+cd /d "%~dp0..\game\tfs_server"
 if not exist tfs.exe (
-    echo The portable tree is not built yet. Run tools\deploy.ps1 first.
+    echo The portable tree is not built yet. Run dev_tools\deploy.ps1 first.
     pause
     exit /b 1
 )

@@ -3,14 +3,14 @@ echo ========================================================
 echo Launching the portable server and auto-logging in...
 echo ========================================================
 echo.
-if not exist "%~dp0..\bin\otclient.exe" (
-    echo The portable tree is not built yet. Run tools\deploy.ps1 first.
+if not exist "%~dp0..\game\otclient.exe" (
+    echo The portable tree is not built yet. Run dev_tools\deploy.ps1 first.
     pause
     exit /b 1
 )
 
 echo 1. Launching the server in a new console window...
-start "The Forgotten Server" cmd /k "cd /d "%~dp0..\bin\tfs_server" && tfs.exe --offline"
+start "The Forgotten Server" cmd /k "cd /d "%~dp0..\game\tfs_server" && tfs.exe --offline"
 
 echo 2. Waiting 3 seconds for the server to initialise...
 ping -n 4 127.0.0.1 >nul
