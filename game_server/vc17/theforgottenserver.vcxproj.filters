@@ -123,6 +123,9 @@
     <ClCompile Include="..\src\items.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\launchsession.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\luascript.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -396,6 +399,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\src\lockfree.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\launchsession.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\src\luascript.h">

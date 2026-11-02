@@ -4,6 +4,7 @@
 #include "otpch.h"
 
 #include "configmanager.h"
+#include "launchsession.h"
 #include "offline.h"
 #include "otserv.h"
 #include "tools.h"
@@ -22,7 +23,16 @@ void printUsage()
 	             "\t--game-port=$1\t\tPort for game server to listen on.\n"
 	             "\t--status-port=$1\t\tPort for status server to listen on.\n"
 	             "\t--ready-file=$1\t\tWrite runtime ports and PID to a JSON file.\n"
+	             "\t--ready-token=$1\t\tEcho this token in the ready file (stale-file guard).\n"
 	             "\t--pid-file=$1\t\tWrite the server PID to a file.\n"
+	             "\t--parent-pid=$1\t\tShut down once this process exits.\n"
+	             "\t--session=$1\t\tLoad a launch session file (JSON).\n"
+	             "\t--items-otb=$1\t\tUse this items.otb instead of data/items/items.otb.\n"
+	             "\t--items-xml=$1\t\tUse this items.xml instead of data/items/items.xml.\n"
+	             "\t--map-file=$1\t\tLoad this .otbm instead of data/world/<mapName>.otbm.\n"
+	             "\t--spawn-file=$1\t\tUse this spawn XML instead of the one named by the map.\n"
+	             "\t--house-file=$1\t\tUse this house XML instead of the one named by the map.\n"
+	             "\t--database=$1\t\tUse this SQLite database file.\n"
 	             "\t--version\t\t\tPrint server version.\n"
 	             "\t--help\t\t\t\tShow this help.\n";
 }
@@ -64,8 +74,28 @@ bool argumentsHandler(const std::vector<std::string_view>& args)
 			ConfigManager::setNumber(ConfigManager::STATUS_PORT, std::stoi(tmp[1].data()));
 		} else if (tmp[0] == "--ready-file") {
 			Offline::setReadyFile(std::string{tmp[1]});
+		} else if (tmp[0] == "--ready-token") {
+			ConfigManager::setString(ConfigManager::READY_TOKEN, tmp[1]);
 		} else if (tmp[0] == "--pid-file") {
 			Offline::setPidFile(std::string{tmp[1]});
+		} else if (tmp[0] == "--parent-pid") {
+			ConfigManager::setNumber(ConfigManager::PARENT_PID, std::stoi(std::string{tmp[1]}));
+		} else if (tmp[0] == "--items-otb") {
+			ConfigManager::setString(ConfigManager::ITEMS_OTB_FILE, tmp[1]);
+		} else if (tmp[0] == "--items-xml") {
+			ConfigManager::setString(ConfigManager::ITEMS_XML_FILE, tmp[1]);
+		} else if (tmp[0] == "--map-file") {
+			ConfigManager::setString(ConfigManager::MAP_FILE, tmp[1]);
+		} else if (tmp[0] == "--spawn-file") {
+			ConfigManager::setString(ConfigManager::SPAWN_FILE, tmp[1]);
+		} else if (tmp[0] == "--house-file") {
+			ConfigManager::setString(ConfigManager::HOUSE_FILE, tmp[1]);
+		} else if (tmp[0] == "--database") {
+			ConfigManager::setString(ConfigManager::SQLITE_DB, tmp[1]);
+		} else if (tmp[0] == "--session") {
+			if (!Session::load(std::string{tmp[1]})) {
+				return false;
+			}
 		}
 	}
 

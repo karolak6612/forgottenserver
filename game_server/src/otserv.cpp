@@ -11,6 +11,7 @@
 #include "game.h"
 #include "http/http.h"
 #include "iomarket.h"
+#include "launchsession.h"
 #include "monsters.h"
 #include "offline.h"
 #include "outfit.h"
@@ -45,6 +46,9 @@ namespace {
 void startupErrorMessage(const std::string& errorStr)
 {
 	fmt::print(fg(fmt::color::crimson) | fmt::emphasis::bold, "> ERROR: {:s}\n", errorStr);
+	// Tell a launcher why startup failed, so it can report the error straight
+	// away instead of waiting for its ready timeout.
+	Offline::writeStartupFailure(errorStr);
 	g_loaderSignal.notify_all();
 }
 
@@ -93,6 +97,13 @@ void mainLoader(ServiceManager* services)
 		return;
 	}
 	ConfigManager::applyOfflineDefaults();
+
+	// Launcher-supplied paths are checked before anything is loaded, so a typo is
+	// reported as a startup error instead of failing inside a parser.
+	if (std::string pathError; !Session::validatePaths(pathError)) {
+		startupErrorMessage(pathError);
+		return;
+	}
 
 #ifdef _WIN32
 	const std::string& defaultPriority = getString(ConfigManager::DEFAULT_PRIORITY);
@@ -154,7 +165,7 @@ void mainLoader(ServiceManager* services)
 
 	// load item data
 	std::cout << ">> Loading items... ";
-	if (!Item::items.loadFromOtb("data/items/items.otb")) {
+	if (!Item::items.loadFromOtb(ConfigManager::itemsOtbPath())) {
 		startupErrorMessage("Unable to load items (OTB)!");
 		return;
 	}
@@ -215,8 +226,15 @@ void mainLoader(ServiceManager* services)
 	std::cout << boost::algorithm::to_upper_copy(worldType) << std::endl;
 
 	std::cout << ">> Loading map" << std::endl;
-	if (!g_game.loadMainMap(getString(ConfigManager::MAP_NAME))) {
-		startupErrorMessage("Failed to load map");
+	try {
+		if (!g_game.loadMainMap(getString(ConfigManager::MAP_NAME))) {
+			startupErrorMessage("Failed to load map " + ConfigManager::mapPath());
+			return;
+		}
+	} catch (const std::exception& e) {
+		// A truncated or non-OTBM file throws out of the loader; report it
+		// rather than letting it abort the process.
+		startupErrorMessage("Failed to load map " + ConfigManager::mapPath() + ": " + e.what());
 		return;
 	}
 
@@ -272,6 +290,7 @@ void mainLoader(ServiceManager* services)
 	g_game.start(services);
 	g_game.setGameState(GAME_STATE_NORMAL);
 	Offline::writeReadyFile();
+	Offline::startParentWatchdog();
 	g_loaderSignal.notify_all();
 }
 
