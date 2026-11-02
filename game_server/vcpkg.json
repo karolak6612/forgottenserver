@@ -3,6 +3,7 @@
   "dependencies": [
     "boost-asio",
     "boost-iostreams",
+    "boost-json",
     "boost-locale",
     "boost-lockfree",
     "boost-system",
@@ -20,8 +21,7 @@
     "http": {
       "description": "Enable HTTP support",
       "dependencies": [
-        "boost-beast",
-        "boost-json"
+        "boost-beast"
       ]
     },
     "lua": {

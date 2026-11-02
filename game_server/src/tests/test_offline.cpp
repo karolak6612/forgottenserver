@@ -12,6 +12,7 @@
 #include "../town.h"
 #include "../vocation.h"
 
+#include <boost/json/parse.hpp>
 #include <boost/test/unit_test.hpp>
 #include <fstream>
 
@@ -60,21 +61,63 @@ BOOST_FIXTURE_TEST_CASE(offline_seeds_demo_account_and_characters, OfflineFixtur
 	BOOST_TEST(result->getNumber<uint32_t>("count") == 5);
 }
 
+namespace {
+
+boost::json::object readReadyFile(const std::filesystem::path& path)
+{
+	std::ifstream in{path};
+	const std::string contents{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+	return boost::json::parse(contents).as_object();
+}
+
+} // namespace
+
 BOOST_FIXTURE_TEST_CASE(offline_writes_ready_file, OfflineFixture)
 {
 	ConfigManager::setNumber(ConfigManager::GAME_PORT, 17172);
 	ConfigManager::setNumber(ConfigManager::STATUS_PORT, 17171);
 	ConfigManager::setNumber(ConfigManager::HTTP_PORT, 18080);
+	ConfigManager::setString(ConfigManager::READY_TOKEN, "ready-token");
 
 	const auto path = std::filesystem::temp_directory_path() / "tfs-ready-test.json";
+	std::error_code ec;
+	std::filesystem::remove(path, ec);
+
 	Offline::setReadyFile(path.string());
 	Offline::writeReadyFile();
 
-	BOOST_TEST(std::filesystem::exists(path));
-	std::ifstream in{path};
-	std::string contents((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-	BOOST_TEST(contents.find("\"gamePort\": 17172") != std::string::npos);
-	BOOST_TEST(contents.find("\"httpPort\": 18080") != std::string::npos);
+	BOOST_REQUIRE(std::filesystem::exists(path));
+
+	const auto record = readReadyFile(path);
+	BOOST_TEST(record.at("status").as_string() == "ready");
+	// The token lets a launcher tell this run's record from a stale one.
+	BOOST_TEST(record.at("token").as_string() == "ready-token");
+	BOOST_TEST(record.at("gamePort").as_int64() == 17172);
+	BOOST_TEST(record.at("statusPort").as_int64() == 17171);
+	BOOST_TEST(record.at("httpPort").as_int64() == 18080);
+	BOOST_TEST(record.at("protocol").as_object().at("min").as_int64() == CLIENT_VERSION_MIN);
+	BOOST_TEST(record.contains("map"));
+	BOOST_TEST(record.contains("itemsOtb"));
+}
+
+BOOST_FIXTURE_TEST_CASE(offline_reports_startup_failure, OfflineFixture)
+{
+	ConfigManager::setString(ConfigManager::READY_TOKEN, "fail-token");
+
+	const auto path = std::filesystem::temp_directory_path() / "tfs-ready-failure-test.json";
+	std::error_code ec;
+	std::filesystem::remove(path, ec);
+
+	Offline::setReadyFile(path.string());
+	Offline::writeStartupFailure("items.otb is missing");
+
+	BOOST_REQUIRE(std::filesystem::exists(path));
+
+	const auto record = readReadyFile(path);
+	// A launcher must learn why startup failed instead of waiting for a timeout.
+	BOOST_TEST(record.at("status").as_string() == "error");
+	BOOST_TEST(record.at("message").as_string() == "items.otb is missing");
+	BOOST_TEST(record.at("token").as_string() == "fail-token");
 }
 
 BOOST_FIXTURE_TEST_CASE(offline_character_load_save_roundtrip, OfflineFixture)

@@ -117,10 +117,8 @@ if (APPLE)
     find_package(Iconv REQUIRED)
 endif()
 
-set(BOOST_REQUIRED_COMPONENTS system iostreams locale)
-if (HTTP)
-    list(APPEND BOOST_REQUIRED_COMPONENTS json)
-endif ()
+# json is used by the launch-session reader and the ready file, not only by HTTP.
+set(BOOST_REQUIRED_COMPONENTS system iostreams locale json)
 if (BUILD_TESTING)
     list(APPEND BOOST_REQUIRED_COMPONENTS unit_test_framework)
 endif ()

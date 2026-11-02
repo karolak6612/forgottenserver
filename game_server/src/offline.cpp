@@ -9,15 +9,23 @@
 #include "database.h"
 #include "databasemanager.h"
 #include "game.h"
+#include "item.h"
+#include "scheduler.h"
+#include "tasks.h"
 #include "tools.h"
 #include "town.h"
 
+#include <boost/json/serialize.hpp>
+#include <boost/json/value.hpp>
 #include <filesystem>
 #include <fstream>
 
 #ifdef _WIN32
 #include <process.h>
+#include <windows.h>
 #else
+#include <cerrno>
+#include <csignal>
 #include <unistd.h>
 #endif
 
@@ -110,7 +118,7 @@ bool seed()
 		const std::string password = transformToSHA1Hex("1");
 		if (!db.executeQuery(fmt::format(
 		        "INSERT INTO `accounts` (`id`, `name`, `password`, `secret`, `type`, `premium_ends_at`, `email`, "
-		        "`creation`) VALUES (1, '1', {:s}, NULL, 1, 0, '1', 0)",
+		        "`creation`) VALUES (1, '1', {:s}, NULL, 6, 0, '1', 0)",
 		        db.escapeString(password)))) {
 			std::cout << "[Error - Offline] Unable to seed the demo account." << std::endl;
 			return false;
@@ -150,9 +158,140 @@ bool seed()
 	return true;
 }
 
+namespace {
+
+// Schema of the ready file; see launch/README.md.
+constexpr auto READY_SCHEMA = "otlocal.ready/1";
+
+int32_t currentPid()
+{
+#ifdef _WIN32
+	return static_cast<int32_t>(_getpid());
+#else
+	return static_cast<int32_t>(getpid());
+#endif
+}
+
+/* Write the ready file atomically: a launcher polls this path, and must never
+ * read a half-written file. */
+void writeStatus(std::string_view status, std::string_view message)
+{
+	if (readyFile.empty()) {
+		return;
+	}
+
+	const auto path = std::filesystem::path(readyFile);
+	if (const auto parent = path.parent_path(); !parent.empty()) {
+		std::error_code ec;
+		std::filesystem::create_directories(parent, ec);
+	}
+
+	boost::json::object out;
+	out["schema"] = READY_SCHEMA;
+	out["status"] = status;
+	out["pid"] = currentPid();
+
+	// Echoed back so a launcher can tell this run's file from a stale one.
+	if (const std::string& token = getString(ConfigManager::READY_TOKEN); !token.empty()) {
+		out["token"] = token;
+	}
+
+	if (!message.empty()) {
+		out["message"] = message;
+	}
+
+	out["gamePort"] = getNumber(ConfigManager::GAME_PORT);
+	out["statusPort"] = getNumber(ConfigManager::STATUS_PORT);
+	out["httpPort"] = getNumber(ConfigManager::HTTP_PORT);
+
+	boost::json::object protocol;
+	protocol["min"] = CLIENT_VERSION_MIN;
+	protocol["max"] = CLIENT_VERSION_MAX;
+	protocol["version"] = CLIENT_VERSION_STR;
+	out["protocol"] = std::move(protocol);
+
+	out["map"] = ConfigManager::mapPath();
+	out["mapName"] = getString(ConfigManager::MAP_NAME);
+
+	boost::json::object otb;
+	otb["path"] = ConfigManager::itemsOtbPath();
+	otb["major"] = Item::items.majorVersion;
+	otb["minor"] = Item::items.minorVersion;
+	otb["build"] = Item::items.buildNumber;
+	out["itemsOtb"] = std::move(otb);
+
+	if (const std::string& session = getString(ConfigManager::SESSION_FILE); !session.empty()) {
+		out["session"] = session;
+	}
+	if (const std::string& name = getString(ConfigManager::SESSION_NAME); !name.empty()) {
+		out["sessionName"] = name;
+	}
+
+	const auto temporary = std::filesystem::path{readyFile + ".tmp"};
+	{
+		std::ofstream file{temporary, std::ios::binary | std::ios::trunc};
+		if (!file.is_open()) {
+			std::cout << "[Warning - Offline] Unable to write the ready file: " << readyFile << std::endl;
+			return;
+		}
+		file << boost::json::serialize(out) << std::endl;
+	}
+
+	std::error_code ec;
+	std::filesystem::rename(temporary, path, ec);
+	if (ec) {
+		// Same-directory rename should not fail; fall back to a direct write.
+		std::ofstream file{path, std::ios::binary | std::ios::trunc};
+		file << boost::json::serialize(out) << std::endl;
+		std::filesystem::remove(temporary, ec);
+	}
+}
+
+// How often the launcher process is checked, in milliseconds.
+constexpr uint32_t PARENT_CHECK_INTERVAL = 2000;
+
+void scheduleParentCheck(int32_t pid);
+
+bool isProcessAlive(int32_t pid)
+{
+#ifdef _WIN32
+	const HANDLE handle = OpenProcess(SYNCHRONIZE, FALSE, static_cast<DWORD>(pid));
+	if (!handle) {
+		return false;
+	}
+
+	const bool alive = WaitForSingleObject(handle, 0) == WAIT_TIMEOUT;
+	CloseHandle(handle);
+	return alive;
+#else
+	if (kill(static_cast<pid_t>(pid), 0) == 0) {
+		return true;
+	}
+	// EPERM means the process exists but belongs to someone else.
+	return errno != ESRCH;
+#endif
+}
+
+void scheduleParentCheck(int32_t pid)
+{
+	g_scheduler.addEvent(createSchedulerTask(PARENT_CHECK_INTERVAL, [pid]() {
+		if (isProcessAlive(pid)) {
+			scheduleParentCheck(pid);
+			return;
+		}
+
+		std::cout << ">> Launcher process " << pid << " exited; shutting down." << std::endl;
+		g_dispatcher.addTask([]() { g_game.setGameState(GAME_STATE_SHUTDOWN); });
+	}));
+}
+
+} // namespace
+
 void writeReadyFile()
 {
-	if (!ConfigManager::isOffline()) {
+	// A launcher-driven run reports readiness even outside offline mode.
+	const bool launcherDriven = !readyFile.empty() || !getString(ConfigManager::READY_TOKEN).empty();
+	if (!ConfigManager::isOffline() && !launcherDriven) {
 		return;
 	}
 
@@ -163,32 +302,20 @@ void writeReadyFile()
 	std::cout << "TFS_READY game=" << gamePort << " status=" << statusPort << " http=" << httpPort << std::endl;
 
 	writePid();
+	writeStatus("ready", {});
+}
 
-	if (readyFile.empty()) {
+void writeStartupFailure(std::string_view message) { writeStatus("error", message); }
+
+void startParentWatchdog()
+{
+	const int32_t parentPid = getNumber(ConfigManager::PARENT_PID);
+	if (parentPid <= 0) {
 		return;
 	}
 
-	const auto parent = std::filesystem::path(readyFile).parent_path();
-	if (!parent.empty()) {
-		std::error_code ec;
-		std::filesystem::create_directories(parent, ec);
-	}
-
-#ifdef _WIN32
-	const auto pid = _getpid();
-#else
-	const auto pid = getpid();
-#endif
-
-	std::ofstream out{readyFile};
-	out << "{\n"
-	    << "  \"pid\": " << pid << ",\n"
-	    << "  \"gamePort\": " << gamePort << ",\n"
-	    << "  \"statusPort\": " << statusPort << ",\n"
-	    << "  \"httpPort\": " << httpPort << "\n"
-	    << "}\n";
-
-	writePid();
+	std::cout << ">> Watching launcher process " << parentPid << "; the server stops when it exits." << std::endl;
+	scheduleParentCheck(parentPid);
 }
 
 void setReadyFile(std::string path) { readyFile = std::move(path); }
