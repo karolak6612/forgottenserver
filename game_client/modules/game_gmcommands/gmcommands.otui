@@ -1,0 +1,162 @@
+GMRunButton < UIButton
+  size: 18 18
+  image-source: /images/ui/arrow-right-button
+  image-clip: 0 0 20 20
+  change-cursor-image: true
+  cursor: pointer
+  $hover !disabled:
+    image-clip: 0 20 20 20
+  $pressed:
+    image-clip: 0 40 20 20
+  $disabled:
+    opacity: 0.5
+
+GMSectionHeader < Button
+  height: 22
+  margin-top: 3
+  margin-bottom: 2
+  text-align: left
+  padding-left: 6
+  font: verdana-11px-rounded
+  color: #e0b034
+
+GMCommandInputRow < UIWidget
+  height: 44
+  margin-bottom: 3
+  padding: 2
+  background-color: #00000033
+
+  Label
+    id: cmdLabel
+    anchors.top: parent.top
+    anchors.left: parent.left
+    height: 18
+    width: 65
+    font: verdana-11px-monochrome
+    color: #e0b034
+    text-align: left
+
+  Label
+    id: descLabel
+    anchors.top: parent.top
+    anchors.left: cmdLabel.right
+    anchors.right: runButton.left
+    height: 18
+    margin-left: 2
+    margin-right: 2
+    font: verdana-11px-monochrome
+    color: #aaaaaa
+    text-align: left
+
+  GMRunButton
+    id: runButton
+    anchors.top: parent.top
+    anchors.right: parent.right
+
+  TextEdit
+    id: input
+    anchors.top: cmdLabel.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 2
+    height: 20
+    font: verdana-11px-monochrome
+
+GMCommandNoInputRow < UIWidget
+  height: 24
+  margin-bottom: 2
+  padding: 2
+  background-color: #00000033
+
+  Label
+    id: cmdLabel
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 75
+    font: verdana-11px-monochrome
+    color: #e0b034
+    text-align: left
+
+  Label
+    id: descLabel
+    anchors.left: cmdLabel.right
+    anchors.right: runButton.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 2
+    margin-right: 2
+    font: verdana-11px-monochrome
+    color: #aaaaaa
+    text-align: left
+
+  GMRunButton
+    id: runButton
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+
+MiniWindow
+  id: gmCommandsWindow
+  !text: tr('GM Commands')
+  height: 250
+  icon: /images/options/bot
+  @onOpen: modules.game_gmcommands.onMiniWindowOpen()
+  @onClose: modules.game_gmcommands.onMiniWindowClose()
+  &save: true
+
+  UIWidget
+    id: miniwindowIcon
+    anchors.top: miniwindowHeader.top
+    anchors.left: miniwindowHeader.left
+    margin-top: 2
+    margin-left: 4
+    image-source: /images/topbuttons/bot
+    image-rect: 0 0 12 12
+    image-smooth: false
+
+  Label
+    id: miniwindowTitle
+    anchors.top: miniwindowHeader.top
+    anchors.left: miniwindowHeader.left
+    anchors.right: miniwindowHeader.right
+    margin-top: 2
+    margin-left: 20
+    margin-right: 50
+    font: verdana-11px-monochrome
+    height: 13
+    !text: tr('GM Commands')
+    color: #dfdfdf
+
+  MiniWindowContents
+    id: contentsPanel
+    # No fit-children here: the MiniWindow sizes its contents panel, so a panel
+    # that also resizes itself to its children fights that and spins forever in
+    # UIVerticalLayout::internalUpdate, hanging the client before it shows its
+    # window. The collapsible sections below still fit their own children.
+    layout:
+      type: verticalBox
+
+    GMSectionHeader
+      id: headerWithInput
+      !text: tr('▶ Commands with Input (21)')
+      !tooltip: tr('Click to expand or collapse commands requiring input parameters')
+      @onClick: modules.game_gmcommands.toggleSection('input')
+
+    UIWidget
+      id: sectionInput
+      visible: false
+      layout:
+        type: verticalBox
+        fit-children: true
+
+    GMSectionHeader
+      id: headerNoInput
+      !text: tr('▶ Commands without Input (10)')
+      !tooltip: tr('Click to expand or collapse one-click commands')
+      @onClick: modules.game_gmcommands.toggleSection('noinput')
+
+    UIWidget
+      id: sectionNoInput
+      visible: false
+      layout:
+        type: verticalBox
+        fit-children: true

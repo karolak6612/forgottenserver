@@ -25,7 +25,7 @@
 			<flag cansummonall="0" />
 			<flag canillusionall="1" />
 			<flag cansenseinvisibility="1" />
-			<flag ignoredbymonsters="1" />
+			<flag ignoredbymonsters="0" />
 			<flag notgaininfight="1" />
 			<flag hasinfinitemana="0" />
 			<flag hasinfinitesoul="0" />
@@ -48,7 +48,7 @@
 			<flag notgainskill="1" />
 			<flag setmaxspeed="1" />
 			<flag specialvip="1" />
-			<flag notgenerateloot="1" />
+			<flag notgenerateloot="0" />
 			<flag ignoreprotectionzone="1" />
 			<flag ignorespellcheck="1" />
 			<flag ignoreweaponcheck="1" />
@@ -68,7 +68,7 @@
 			<flag cansummonall="1" />
 			<flag canillusionall="1" />
 			<flag cansenseinvisibility="1" />
-			<flag ignoredbymonsters="1" />
+			<flag ignoredbymonsters="0" />
 			<flag notgaininfight="1" />
 			<flag hasinfinitemana="1" />
 			<flag hasinfinitesoul="1" />
@@ -91,7 +91,7 @@
 			<flag notgainskill="1" />
 			<flag setmaxspeed="1" />
 			<flag specialvip="1" />
-			<flag notgenerateloot="1" />
+			<flag notgenerateloot="0" />
 			<flag ignoreprotectionzone="1" />
 			<flag ignorespellcheck="1" />
 			<flag ignoreweaponcheck="1" />
@@ -111,7 +111,7 @@
 			<flag cansummonall="1" />
 			<flag canillusionall="1" />
 			<flag cansenseinvisibility="1" />
-			<flag ignoredbymonsters="1" />
+			<flag ignoredbymonsters="0" />
 			<flag notgaininfight="1" />
 			<flag hasinfinitemana="1" />
 			<flag hasinfinitesoul="1" />

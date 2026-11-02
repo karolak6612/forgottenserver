@@ -1,0 +1,9 @@
+Module
+  name: game_gmcommands
+  description: Game Master Commands Panel
+  author: TFS
+  sandboxed: true
+  scripts: [ gmcommands ]
+  dependencies: [ game_interface ]
+  @onLoad: init()
+  @onUnload: terminate()
