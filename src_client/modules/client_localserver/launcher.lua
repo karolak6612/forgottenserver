@@ -145,8 +145,19 @@ function LocalLauncher.start(session, callbacks)
         return false
     end
 
-    -- Point the asset loader at this session's dat/spr before any login.
+    -- Point the asset loader at this session's dat/spr before any login, and
+    -- load them now: logging in only reloads assets when the protocol version
+    -- changes, and every session shares one protocol, so the session launched
+    -- second would otherwise keep the assets of the session launched first.
     modules.game_things.setSessionAssets(resolved.assets)
+    modules.game_things.reloadSessionAssets()
+
+    if not modules.game_things.isLoaded() then
+        if callbacks.onError then
+            callbacks.onError(tr('Unable to load the client assets for this session'))
+        end
+        return false
+    end
 
     local readyPath = resolved.server.readyFile or readyFilePath(session)
     local token = newToken()

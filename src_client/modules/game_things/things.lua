@@ -11,6 +11,9 @@ local SESSION_SOUNDS = '/session/sounds'
 
 local sessionAssets = nil
 local mountedPaths = {}
+-- What the currently loaded dat/spr came from, so a second session in the same
+-- client process is noticed even when nothing else says anything changed.
+local loadedKey = nil
 
 function setFileName(name)
     filename = name
@@ -110,6 +113,9 @@ end
 -- fall back to the installed packs.
 local function resolveSessionPaths()
     if not sessionAssets then
+        -- Back to the installed packs: the previous session's folder must stop
+        -- answering for /session/things.
+        unmountSessionAssets()
         return nil
     end
 
@@ -229,6 +235,20 @@ local function getAssetVersion(protocolVersion)
     return protocolVersion
 end
 
+-- Everything that decides which files get loaded. Two launches agreeing on
+-- this are looking at the same assets; anything else has to be loaded again.
+local function currentKey(protocolVersion)
+    local assets = sessionAssets or {}
+    return table.concat({
+        tostring(getAssetVersion(protocolVersion) or 0),
+        filename or '',
+        assets.dir or '',
+        assets.dat or '',
+        assets.spr or '',
+        assets.sounds or '',
+    }, '|')
+end
+
 local function load(version)
     local errorList = {}
     local assetVersion = getAssetVersion(version)
@@ -239,7 +259,6 @@ local function load(version)
         return
     end
 
-    local sessionPaths = resolveSessionPaths()
     local useLegacyAssets = assetVersion < 1281
     g_game.setAssetVersion(assetVersion)
 
@@ -259,6 +278,15 @@ local function load(version)
     else
         g_game.disableFeature(GameLoadSprInsteadProtobuf)
     end
+
+    -- The feature flags above are reapplied every time, because setClientVersion
+    -- resets them. The files are only read again when they are not the ones
+    -- already in memory.
+    if loaded and loadedKey == currentKey(version) then
+        return
+    end
+
+    local sessionPaths = resolveSessionPaths()
 
     if not useLegacyAssets then
         local filePath = sessionPaths and (SESSION_THINGS .. '/') or
@@ -308,6 +336,7 @@ local function load(version)
     end
 
     loaded = #errorList == 0
+    loadedKey = loaded and currentKey(version) or nil
     if loaded then
         -- loading client files was successful, try to load sounds now
         -- sound files are optional, this means that failing to load them
@@ -328,6 +357,24 @@ local function load(version)
 
     g_game.setClientVersion(0)
     g_game.setProtocolVersion(0)
+end
+
+--[[ Load this session's assets, now, whatever happened before.
+
+  The loader otherwise only runs on onClientVersionChange, and Game::
+  setClientVersion returns early when the version is unchanged. Every session
+  logs in with the same protocol, so launching a second session in one client
+  process fired no event at all and the first session's dat/spr stayed loaded -
+  a 7.4 world drawn with 10.98 sprites and item ids.
+]]
+function reloadSessionAssets()
+    if g_game.isOnline() then
+        -- The thing types are in use; nothing may be swapped underneath them.
+        return false
+    end
+
+    load(g_game.getClientVersion())
+    return loaded
 end
 
 function ThingsLoaderController:onInit()
