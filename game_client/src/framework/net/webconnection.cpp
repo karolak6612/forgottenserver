@@ -205,7 +205,7 @@ void WebConnection::internal_write()
     std::shared_ptr<asio::streambuf> outputStream = m_outputStream;
     m_outputStream = nullptr;
 
-    const auto* data = asio::buffer_cast<const uint8_t*>(outputStream->data());
+    const auto* data = static_cast<const uint8_t*>(outputStream->data().data());
     bool write = sendPacket((uint8_t*)data, outputStream->size());
     if (write) {
         onWrite(outputStream);
@@ -261,7 +261,7 @@ void WebConnection::onRecv(const uint16_t recvSize)
 
     if (m_connected) {
         if (m_recvCallback) {
-            const auto* header = asio::buffer_cast<const char*>(m_inputStream.data());
+            const auto* header = static_cast<const char*>(m_inputStream.data().data());
             m_recvCallback((uint8_t*)header, recvSize);
         }
     }

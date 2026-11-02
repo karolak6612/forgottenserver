@@ -26,7 +26,7 @@
 #include "framework/util/stats.h"
 #include "framework/core/graphicalapplication.h"
 
-asio::io_service g_ioService;
+asio::io_context g_ioService;
 std::list<std::shared_ptr<asio::streambuf>> Connection::m_outputStreams;
 
 Connection::Connection() :
@@ -50,7 +50,7 @@ void Connection::poll()
 {
 	// reset must always be called prior to poll
 	AutoStat s(STATS_MAIN, "PollConnection");
-    g_ioService.reset();
+    g_ioService.restart();
     g_ioService.poll();
 }
 
@@ -94,9 +94,9 @@ void Connection::connect(const std::string_view host, const uint16_t port, const
     m_error.clear();
     m_connectCallback = connectCallback;
 
-    const asio::ip::tcp::resolver::query query(host.data(), stdext::unsafe_cast<std::string>(port));
-    m_resolver.async_resolve(query, [capture0 = asConnection()](auto&& error, auto&& endpointIterator) {
-        capture0->onResolve(std::move(error), std::move(endpointIterator));
+    m_resolver.async_resolve(std::string{host}, std::to_string(port),
+                             [capture0 = asConnection()](auto&& error, auto&& endpoints) {
+        capture0->onResolve(std::move(error), std::move(endpoints));
     });
 
     m_readTimer.cancel();
@@ -106,14 +106,14 @@ void Connection::connect(const std::string_view host, const uint16_t port, const
     });
 }
 
-void Connection::internal_connect(const asio::ip::basic_resolver<asio::ip::tcp>::iterator& endpointIterator)
+void Connection::internal_connect(const asio::ip::tcp::resolver::results_type& endpoints)
 {
-    m_socket.async_connect(*endpointIterator, [capture0 = asConnection()](auto&& PH1) {
+    asio::async_connect(m_socket, endpoints, [capture0 = asConnection()](auto&& PH1, auto&&) {
         capture0->onConnect(std::forward<decltype(PH1)>(PH1));
     });
 
     m_readTimer.cancel();
-    m_readTimer.expires_from_now(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
+    m_readTimer.expires_after(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
     m_readTimer.async_wait([capture0 = asConnection()](auto&& PH1) {
         capture0->onTimeout(std::forward<decltype(PH1)>(PH1));
     });
@@ -133,7 +133,7 @@ void Connection::write(const uint8_t* buffer, const size_t size)
             m_outputStream = std::make_shared<asio::streambuf>();
 
         m_delayedWriteTimer.cancel();
-        m_delayedWriteTimer.expires_from_now(asio::chrono::milliseconds(0));
+        m_delayedWriteTimer.expires_after(asio::chrono::milliseconds(0));
         m_delayedWriteTimer.async_wait([capture0 = asConnection()](auto&& PH1) {
             capture0->onCanWrite(std::forward<decltype(PH1)>(PH1));
         });
@@ -159,7 +159,7 @@ void Connection::internal_write()
     });
 
     m_writeTimer.cancel();
-    m_writeTimer.expires_from_now(asio::chrono::seconds(static_cast<uint32_t>(WRITE_TIMEOUT)));
+    m_writeTimer.expires_after(asio::chrono::seconds(static_cast<uint32_t>(WRITE_TIMEOUT)));
     m_writeTimer.async_wait([capture0 = asConnection()](auto&& PH1) {
         capture0->onTimeout(std::forward<decltype(PH1)>(PH1));
     });
@@ -179,7 +179,7 @@ void Connection::read(const uint16_t bytes, const RecvCallback& callback)
     });
 
     m_readTimer.cancel();
-    m_readTimer.expires_from_now(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
+    m_readTimer.expires_after(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
     m_readTimer.async_wait([capture0 = asConnection()](auto&& PH1) {
         capture0->onTimeout(std::forward<decltype(PH1)>(PH1));
     });
@@ -200,7 +200,7 @@ void Connection::read_until(const std::string_view what, const RecvCallback& cal
     });
 
     m_readTimer.cancel();
-    m_readTimer.expires_from_now(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
+    m_readTimer.expires_after(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
     m_readTimer.async_wait([capture0 = asConnection()](auto&& PH1) {
         capture0->onTimeout(std::forward<decltype(PH1)>(PH1));
     });
@@ -219,14 +219,13 @@ void Connection::read_some(const RecvCallback& callback)
     });
 
     m_readTimer.cancel();
-    m_readTimer.expires_from_now(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
+    m_readTimer.expires_after(asio::chrono::seconds(static_cast<uint32_t>(READ_TIMEOUT)));
     m_readTimer.async_wait([capture0 = asConnection()](auto&& PH1) {
         capture0->onTimeout(std::forward<decltype(PH1)>(PH1));
     });
 }
 
-void Connection::onResolve(const std::error_code& error, const asio::ip::basic_resolver<asio::ip::tcp>::iterator&
-                           endpointIterator)
+void Connection::onResolve(const std::error_code& error, const asio::ip::tcp::resolver::results_type& endpoints)
 {
     m_readTimer.cancel();
 
@@ -234,7 +233,7 @@ void Connection::onResolve(const std::error_code& error, const asio::ip::basic_r
         return;
 
     if (!error)
-        internal_connect(endpointIterator);
+        internal_connect(endpoints);
     else
         handleError(error);
 }
@@ -300,7 +299,7 @@ void Connection::onRecv(const std::error_code& error, const size_t recvSize)
     if (m_connected) {
         if (!error) {
             if (m_recvCallback) {
-                const auto* header = asio::buffer_cast<const char*>(m_inputStream.data());
+                const auto* header = static_cast<const char*>(m_inputStream.data().data());
                 m_recvCallback((uint8_t*)header, recvSize);
             }
         } else
@@ -336,7 +335,7 @@ int Connection::getIp()
     std::error_code error;
     const asio::ip::tcp::endpoint ip = m_socket.remote_endpoint(error);
     if (!error)
-        return asio::detail::socket_ops::host_to_network_long(ip.address().to_v4().to_ulong());
+        return asio::detail::socket_ops::host_to_network_long(ip.address().to_v4().to_uint());
 
     g_logger.error("Getting remote ip");
     return 0;
