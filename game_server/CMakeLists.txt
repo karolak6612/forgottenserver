@@ -174,7 +174,7 @@ if (BUILD_TESTING AND USE_SQLITE)
     find_package(Python3 COMPONENTS Interpreter)
     if (Python3_Interpreter_FOUND)
         add_test(NAME offline_smoke
-            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/offline_smoke_test.py
+            COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/../tools/offline_smoke_test.py
                     --tfs $<TARGET_FILE:tfs>
                     --source ${CMAKE_SOURCE_DIR})
         set_tests_properties(offline_smoke PROPERTIES TIMEOUT 180)
@@ -188,7 +188,8 @@ if (USE_SQLITE)
     install(DIRECTORY data DESTINATION .
         PATTERN "*.sqlite*" EXCLUDE)
     install(FILES config.lua.dist DESTINATION . RENAME config.lua)
-    install(FILES key.pem LICENSE README-OFFLINE.md schema_sqlite.sql THIRD_PARTY_NOTICES.md DESTINATION .)
+    install(FILES key.pem schema_sqlite.sql DESTINATION .)
+    install(FILES ../LICENSE ../README-OFFLINE.md ../THIRD_PARTY_NOTICES.md DESTINATION .)
 
     set(CPACK_GENERATOR ZIP)
     set(CPACK_PACKAGE_NAME "tfs-offline")

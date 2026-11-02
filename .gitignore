@@ -185,7 +185,7 @@ pip-log.txt
 #############
 ## TFS / OT
 #############
-/config.lua
+/game_server/config.lua
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
@@ -196,15 +196,20 @@ runtime-*.json
 server.pid
 .opencode/
 
+# Launch session artifacts (ready records, launch traces, saved sessions)
+otlocal-*.json
+*.trace
+/game_client/sessions/
+
 # Legacy client profile artifacts (local-only assets)
 config-legacy-*.lua
 legacy-coverage.json
 otclient-smoke.json
-data/world/Tibia74*.otbm
-data/world/Tibia74-*.xml
-data/world/realmap*.otbm
-data/world/realmap-*.xml
-data/world/realera*.otbm
-data/world/realera-*.xml
-data/world/1098*.otbm
-data/world/1098-*.xml
+game_server/data/world/Tibia74*.otbm
+game_server/data/world/Tibia74-*.xml
+game_server/data/world/realmap*.otbm
+game_server/data/world/realmap-*.xml
+game_server/data/world/realera*.otbm
+game_server/data/world/realera-*.xml
+game_server/data/world/1098*.otbm
+game_server/data/world/1098-*.xml
