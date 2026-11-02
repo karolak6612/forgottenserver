@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""Run session_editor_test.lua against the client's own Lua modules.
+
+The launcher's session store and editor are Lua, so they are testable without
+building or starting the client: session_editor_test.lua stubs the widget tree
+and the virtual filesystem and drives the real modules. This only locates a
+luajit (the one vcpkg already built for the client) and reports the result.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MODULES = ROOT / "src_client" / "modules"
+SCRIPT = Path(__file__).with_suffix(".lua")
+
+
+def find_luajit() -> Path | None:
+    for candidate in sorted((ROOT / "build").glob("*/vcpkg_installed/*/tools/luajit/luajit*")):
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def main() -> int:
+    luajit = find_luajit()
+    if luajit is None:
+        print("luajit not found under build/*/vcpkg_installed - build the client first", file=sys.stderr)
+        return 77  # ctest's "skipped" convention
+
+    result = subprocess.run([str(luajit), str(SCRIPT), MODULES.as_posix()])
+    if result.returncode != 0:
+        print("session editor test failed", file=sys.stderr)
+        return result.returncode
+
+    print("session editor test passed")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
