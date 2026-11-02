@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+SERVER = ROOT / "game_server"
 
 TABLE_RE = re.compile(r"^\s*CREATE TABLE (?:IF NOT EXISTS )?`?([A-Za-z0-9_]+)`?\s*\(", re.IGNORECASE)
 COLUMN_RE = re.compile(r"^\s*`([A-Za-z0-9_]+)`\s+")
@@ -42,12 +43,12 @@ def db_version(path: Path) -> str | None:
 
 
 def main() -> int:
-    mysql = parse(ROOT / "schema.sql")
-    sqlite = parse(ROOT / "schema_sqlite.sql")
+    mysql = parse(SERVER / "schema.sql")
+    sqlite = parse(SERVER / "schema_sqlite.sql")
 
     failed = False
-    mysql_version = db_version(ROOT / "schema.sql")
-    sqlite_version = db_version(ROOT / "schema_sqlite.sql")
+    mysql_version = db_version(SERVER / "schema.sql")
+    sqlite_version = db_version(SERVER / "schema_sqlite.sql")
     if mysql_version != sqlite_version:
         print(f"db_version mismatch: schema.sql={mysql_version}, schema_sqlite.sql={sqlite_version}")
         failed = True

@@ -8,20 +8,20 @@ on:
 
     paths:
       - .github/workflows/build-vcpkg.yml
-      - cmake/**
-      - src/**
-      - CMakeLists.txt
-      - CMakePresets.json
-      - vcpkg.json
+      - game_server/cmake/**
+      - game_server/src/**
+      - game_server/CMakeLists.txt
+      - game_server/CMakePresets.json
+      - game_server/vcpkg.json
 
   pull_request:
     paths:
       - .github/workflows/build-vcpkg.yml
-      - cmake/**
-      - src/**
-      - CMakeLists.txt
-      - CMakePresets.json
-      - vcpkg.json
+      - game_server/cmake/**
+      - game_server/src/**
+      - game_server/CMakeLists.txt
+      - game_server/CMakePresets.json
+      - game_server/vcpkg.json
 
 jobs:
   build-vcpkg:
@@ -63,6 +63,7 @@ jobs:
       - name: Configure with CMake
         uses: lukka/run-cmake@v10
         with:
+          cmakeListsTxtPath: ${{ github.workspace }}/game_server/CMakeLists.txt
           configurePreset: vcpkg
           configurePresetAdditionalArgs: "['-DUSE_LUAJIT=${{ matrix.luajit }}', '-DENABLE_UNITY_BUILD=${{ (matrix.os == 'ubuntu' && matrix.buildtype == 'Debug') && 'OFF' || 'ON' }}']"
 
@@ -77,6 +78,7 @@ jobs:
       - name: Build with CMake
         uses: lukka/run-cmake@v10
         with:
+          cmakeListsTxtPath: ${{ github.workspace }}/game_server/CMakeLists.txt
           buildPreset: vcpkg
           buildPresetAdditionalArgs: "['--config', '${{ matrix.buildtype }}']"
 
@@ -116,8 +118,9 @@ jobs:
       # be pulled out before the workspace is pruned down to the datapack.
       - name: Prepare datapack contents
         run: |
-          build=build/${{ matrix.buildtype }}
+          build=game_server/build/${{ matrix.buildtype }}
           cp $build/tfs $build/tfs.exe $build/*.dll . 2>/dev/null || true
+          mv game_server/data game_server/config.lua.dist game_server/key.pem game_server/schema.sql . 2>/dev/null || true
           find . -mindepth 1 -maxdepth 1 ! -name data ! -name config.lua.dist ! -name key.pem ! -name LICENSE ! -name README.md ! -name schema.sql ! -name tfs ! -name tfs.exe ! -name '*.dll' -exec rm -r {} \;
           [ -f tfs ] || [ -f tfs.exe ] || { echo "::error::no tfs binary found in $build"; exit 1; }
         shell: bash

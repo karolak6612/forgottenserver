@@ -24,22 +24,22 @@ jobs:
       - name: Update vcpkg baseline
         id: update
         run: |
-          vcpkg/vcpkg x-update-baseline
-          if git diff --quiet -- vcpkg.json; then
+          (cd game_server && ../vcpkg/vcpkg x-update-baseline)
+          if git diff --quiet -- game_server/vcpkg.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
           {
-            echo "short=$(jq -r '.["builtin-baseline"][:7]' < vcpkg.json)"
-            echo "long=$(jq -r '.["builtin-baseline"]' < vcpkg.json)"
+            echo "short=$(jq -r '.["builtin-baseline"][:7]' < game_server/vcpkg.json)"
+            echo "long=$(jq -r '.["builtin-baseline"]' < game_server/vcpkg.json)"
           } >> "$GITHUB_OUTPUT"
 
       - name: Commit updated vcpkg manifest
         if: steps.update.outputs.changed == 'true'
         run: |
           git checkout -b vcpkg-update-baseline-${{ steps.update.outputs.short }}
-          git add vcpkg.json
+          git add game_server/vcpkg.json
           git config --local user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --local user.name "github-actions[bot]"
           git commit -m "Update vcpkg baseline to ${{ steps.update.outputs.short }}"

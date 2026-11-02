@@ -10,9 +10,9 @@ RUN apk add --no-cache \
   pugixml-dev \
   samurai
 
-COPY cmake /usr/src/forgottenserver/cmake/
-COPY src /usr/src/forgottenserver/src/
-COPY CMakeLists.txt CMakePresets.json /usr/src/forgottenserver/
+COPY game_server/cmake /usr/src/forgottenserver/cmake/
+COPY game_server/src /usr/src/forgottenserver/src/
+COPY game_server/CMakeLists.txt game_server/CMakePresets.json /usr/src/forgottenserver/
 WORKDIR /usr/src/forgottenserver
 RUN cmake --preset default -DUSE_LUAJIT=ON && cmake --build --config RelWithDebInfo --preset default
 
@@ -29,8 +29,8 @@ RUN apk add --no-cache \
   pugixml
 
 COPY --from=build /usr/src/forgottenserver/build/RelWithDebInfo/tfs /bin/tfs
-COPY data /srv/data/
-COPY LICENSE README.md *.dist *.sql key.pem /srv/
+COPY game_server/data /srv/data/
+COPY LICENSE README.md game_server/*.dist game_server/*.sql game_server/key.pem /srv/
 
 EXPOSE 7171 7172
 WORKDIR /srv
