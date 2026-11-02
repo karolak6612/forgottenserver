@@ -100,7 +100,17 @@ function LocalServer.selected()
     return widget and widget.session or nil
 end
 
-function LocalServer.refresh()
+--[[ Rebuild the list, keeping the selection on `keepId`.
+
+  The rows are destroyed and remade, so without this the selection snaps back
+  to whichever session sorts first - which after saving means the row you just
+  edited is no longer the one selected, and the next Edit opens a different
+  session than the one you were working on.
+]]
+function LocalServer.refresh(keepId)
+    local focused = sessionList:getFocusedChild()
+    keepId = keepId or (focused and focused.session and focused.session.id)
+
     sessions = LocalSession.list()
     sessionList:destroyChildren()
 
@@ -112,7 +122,19 @@ function LocalServer.refresh()
         row.session = session
     end
 
-    if #sessions > 0 then
+    local keep
+    if keepId then
+        for _, child in ipairs(sessionList:getChildren()) do
+            if child.session and child.session.id == keepId then
+                keep = child
+                break
+            end
+        end
+    end
+
+    if keep then
+        sessionList:focusChild(keep)
+    elseif #sessions > 0 then
         sessionList:focusChild(sessionList:getFirstChild())
     else
         describe(nil)

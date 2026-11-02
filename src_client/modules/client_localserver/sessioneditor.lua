@@ -122,7 +122,9 @@ function SessionEditor.terminate()
 end
 
 function SessionEditor.open(session, creating)
-    current = table.copy(session)
+    -- Recursive: a shallow copy shares the client/server/account subtables
+    -- with the stored session, so closing without saving would keep edits.
+    current = table.recursivecopy(session)
     isNew = creating
 
     current.client = current.client or {}
@@ -157,7 +159,13 @@ function SessionEditor.open(session, creating)
     fields:getChildById('manageServer'):setChecked(current.launch.manageServer ~= false)
     fields:getChildById('autoLogin'):setChecked(current.launch.autoLogin ~= false)
 
-    window:setText(tr('Session') .. ': ' .. (current.name or tr('New session')))
+    -- The two modes have to be told apart at a glance: an existing session
+    -- whose fields happen to be empty looks exactly like a blank new one.
+    if isNew then
+        window:setText(tr('New session'))
+    else
+        window:setText(tr('Edit session') .. ': ' .. (current.name or current.id or '?'))
+    end
     window:show()
     window:raise()
     window:focus()
@@ -355,7 +363,8 @@ function SessionEditor.save()
 
     isNew = false
     current = session
-    LocalServer.refresh()
+    -- Keep the list on what was just saved, not on whatever sorts first.
+    LocalServer.refresh(session.id)
     return session
 end
 
