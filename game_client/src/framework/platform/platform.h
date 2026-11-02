@@ -41,6 +41,29 @@ public:
     int getProcessId();
     bool isProcessRunning(std::string_view name);
     bool killProcess(std::string_view name);
+
+    /* Managed child processes.
+     *
+     * Unlike spawnProcess, which only asks the shell to open something, these
+     * keep a handle so the child can be waited on and terminated. A child
+     * started here cannot outlive the client.
+     *
+     * startChildProcess returns an id for the other two calls, or 0 on failure.
+     */
+    int startChildProcess(const std::string& process, const std::vector<std::string>& args,
+                          const std::string& workDir);
+    bool isChildProcessRunning(int childId);
+    bool terminateChildProcess(int childId);
+
+    /* Native open-file dialog. `filter` is a display name and a semicolon
+     * separated pattern list, e.g. "Client assets|*.dat;*.spr".
+     * Returns an empty string when cancelled or unsupported. */
+    std::string pickFile(const std::string& title, const std::string& filter);
+
+    /* Native folder-picker dialog. A file dialog cannot select a directory, so
+     * this is a separate call. Returns an empty string when cancelled or
+     * unsupported. */
+    std::string pickFolder(const std::string& title);
     std::string getTempPath();
     std::string getCurrentDir();
     bool copyFile(std::string from, std::string to);

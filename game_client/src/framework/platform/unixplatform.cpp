@@ -30,6 +30,8 @@
 #include <framework/core/eventdispatcher.h>
 
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <csignal>
 
 #ifdef ANDROID
 #include <errno.h>
@@ -83,6 +85,75 @@ bool Platform::spawnProcess(std::string process, const std::vector<std::string>&
     }
 
     return true;
+}
+
+int Platform::startChildProcess(const std::string& process, const std::vector<std::string>& args,
+                                const std::string& workDir)
+{
+    struct stat sts;
+    if (stat(process.c_str(), &sts) == -1 && errno == ENOENT)
+        return 0;
+
+    const pid_t pid = fork();
+    if (pid == -1)
+        return 0;
+
+    if (pid == 0) {
+        if (!workDir.empty() && chdir(workDir.c_str()) != 0)
+            _exit(EXIT_FAILURE);
+
+        // Leave the parent's process group so a Ctrl+C in the terminal does not
+        // reach the child before the client can shut it down itself.
+        setpgid(0, 0);
+
+        std::vector<char*> cargs;
+        cargs.push_back(const_cast<char*>(process.c_str()));
+        for (const auto& arg : args)
+            cargs.push_back(const_cast<char*>(arg.c_str()));
+        cargs.push_back(nullptr);
+
+        execv(process.c_str(), cargs.data());
+        _exit(EXIT_FAILURE);
+    }
+
+    // The pid doubles as the child id; nothing else has to be tracked.
+    return static_cast<int>(pid);
+}
+
+bool Platform::isChildProcessRunning(const int childId)
+{
+    if (childId <= 0)
+        return false;
+
+    // Reap it first, otherwise a finished child stays visible as a zombie.
+    int status = 0;
+    waitpid(static_cast<pid_t>(childId), &status, WNOHANG);
+    return kill(static_cast<pid_t>(childId), 0) == 0;
+}
+
+bool Platform::terminateChildProcess(const int childId)
+{
+    if (childId <= 0)
+        return false;
+
+    if (kill(static_cast<pid_t>(childId), SIGTERM) != 0)
+        return false;
+
+    int status = 0;
+    waitpid(static_cast<pid_t>(childId), &status, 0);
+    return true;
+}
+
+std::string Platform::pickFile(const std::string& /*title*/, const std::string& /*filter*/)
+{
+    // No portable native dialog here; callers fall back to typing a path.
+    return {};
+}
+
+std::string Platform::pickFolder(const std::string& /*title*/)
+{
+    // No portable native dialog here; callers fall back to typing a path.
+    return {};
 }
 
 int Platform::getProcessId()

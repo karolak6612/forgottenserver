@@ -48,6 +48,32 @@ bool Platform::spawnProcess(std::string process, const std::vector<std::string>&
     return false;
 }
 
+int Platform::startChildProcess(const std::string& /*process*/, const std::vector<std::string>& /*args*/,
+                                const std::string& /*workDir*/)
+{
+    return 0;
+}
+
+bool Platform::isChildProcessRunning(const int /*childId*/)
+{
+    return false;
+}
+
+bool Platform::terminateChildProcess(const int /*childId*/)
+{
+    return false;
+}
+
+std::string Platform::pickFile(const std::string& /*title*/, const std::string& /*filter*/)
+{
+    return {};
+}
+
+std::string Platform::pickFolder(const std::string& /*title*/)
+{
+    return {};
+}
+
 int Platform::getProcessId()
 {
     return getpid();

@@ -29,8 +29,51 @@
 #include <psapi.h>
 #include <windows.h>
 #include <shellapi.h>
+#include <commdlg.h>
+#include <shlobj.h>
+
+#include <unordered_map>
 
 #pragma comment(lib, "psapi.lib")
+#pragma comment(lib, "comdlg32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "shell32.lib")
+
+namespace
+{
+    std::unordered_map<int, HANDLE> g_childProcesses;
+    int g_nextChildId = 1;
+
+    /* Children are put in a job object that is killed when its last handle
+     * closes, i.e. when this process exits for any reason. That is what stops
+     * a server from surviving a client crash. */
+    HANDLE getChildJob()
+    {
+        static HANDLE job = []() -> HANDLE {
+            const HANDLE handle = CreateJobObjectW(nullptr, nullptr);
+            if (!handle)
+                return nullptr;
+
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
+            limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+            if (!SetInformationJobObject(handle, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) {
+                CloseHandle(handle);
+                return nullptr;
+            }
+            return handle;
+        }();
+        return job;
+    }
+
+    // CreateProcessW takes one command line, so arguments with spaces are quoted.
+    std::wstring buildCommandLine(const std::string& process, const std::vector<std::string>& args)
+    {
+        std::string commandLine = fmt::format("\"{}\"", process);
+        for (const auto& arg : args)
+            commandLine += fmt::format(" \"{}\"", arg);
+        return stdext::utf8_to_utf16(commandLine);
+    }
+}
 
 void Platform::init(std::vector<std::string>& args)
 {
@@ -72,6 +115,148 @@ bool Platform::spawnProcess(std::string process, const std::vector<std::string>&
 int Platform::getProcessId()
 {
     return GetCurrentProcessId();
+}
+
+int Platform::startChildProcess(const std::string& process, const std::vector<std::string>& args,
+                                const std::string& workDir)
+{
+    std::string executable = process;
+    stdext::replace_all(executable, "/", "\\");
+
+    std::wstring commandLine = buildCommandLine(executable, args);
+    const auto& wexecutable = stdext::utf8_to_utf16(executable);
+
+    std::wstring wworkDir;
+    if (!workDir.empty()) {
+        std::string normalized = workDir;
+        stdext::replace_all(normalized, "/", "\\");
+        wworkDir = stdext::utf8_to_utf16(normalized);
+    }
+
+    STARTUPINFOW startup = {};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION info = {};
+
+    // CREATE_SUSPENDED so the child is in the job before it can spawn anything.
+    if (!CreateProcessW(wexecutable.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
+                        CREATE_SUSPENDED | CREATE_NEW_PROCESS_GROUP, nullptr,
+                        wworkDir.empty() ? nullptr : wworkDir.c_str(), &startup, &info)) {
+        g_logger.error("Unable to start '{}' (error {})", executable, GetLastError());
+        return 0;
+    }
+
+    if (const HANDLE job = getChildJob(); job)
+        AssignProcessToJobObject(job, info.hProcess);
+
+    ResumeThread(info.hThread);
+    CloseHandle(info.hThread);
+
+    const int childId = g_nextChildId++;
+    g_childProcesses[childId] = info.hProcess;
+    return childId;
+}
+
+bool Platform::isChildProcessRunning(const int childId)
+{
+    const auto it = g_childProcesses.find(childId);
+    if (it == g_childProcesses.end())
+        return false;
+
+    return WaitForSingleObject(it->second, 0) == WAIT_TIMEOUT;
+}
+
+bool Platform::terminateChildProcess(const int childId)
+{
+    const auto it = g_childProcesses.find(childId);
+    if (it == g_childProcesses.end())
+        return false;
+
+    const HANDLE handle = it->second;
+    g_childProcesses.erase(it);
+
+    bool stopped = true;
+    if (WaitForSingleObject(handle, 0) == WAIT_TIMEOUT)
+        stopped = TerminateProcess(handle, 0) != 0;
+
+    CloseHandle(handle);
+    return stopped;
+}
+
+std::string Platform::pickFile(const std::string& title, const std::string& filter)
+{
+    // GetOpenFileNameW wants "Label\0patterns\0All files\0*.*\0\0".
+    std::wstring spec;
+    if (!filter.empty()) {
+        const auto separator = filter.find('|');
+        const std::string label = separator == std::string::npos ? filter : filter.substr(0, separator);
+        const std::string patterns = separator == std::string::npos ? "*.*" : filter.substr(separator + 1);
+
+        spec += stdext::utf8_to_utf16(label);
+        spec.push_back(L'\0');
+        spec += stdext::utf8_to_utf16(patterns);
+        spec.push_back(L'\0');
+    }
+    spec += stdext::utf8_to_utf16(std::string{"All files"});
+    spec.push_back(L'\0');
+    spec += stdext::utf8_to_utf16(std::string{"*.*"});
+    spec.push_back(L'\0');
+    spec.push_back(L'\0');
+
+    std::wstring wtitle = stdext::utf8_to_utf16(title);
+    std::vector<wchar_t> selected(4096, L'\0');
+
+    OPENFILENAMEW dialog = {};
+    dialog.lStructSize = sizeof(dialog);
+    dialog.lpstrFilter = spec.c_str();
+    dialog.lpstrFile = selected.data();
+    dialog.nMaxFile = static_cast<DWORD>(selected.size());
+    dialog.lpstrTitle = wtitle.empty() ? nullptr : wtitle.c_str();
+    dialog.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR | OFN_EXPLORER;
+
+    if (!GetOpenFileNameW(&dialog))
+        return {};
+
+    std::string path = stdext::utf16_to_utf8(selected.data());
+    stdext::replace_all(path, "\\", "/");
+    return path;
+}
+
+std::string Platform::pickFolder(const std::string& title)
+{
+    // IFileDialog with FOS_PICKFOLDERS, so the user gets the modern dialog
+    // rather than the legacy SHBrowseForFolder tree.
+    const HRESULT initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    const bool shouldUninitialize = initialized == S_OK || initialized == S_FALSE;
+
+    std::string result;
+    IFileDialog* dialog = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog)))) {
+        DWORD options = 0;
+        if (SUCCEEDED(dialog->GetOptions(&options)))
+            dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_PATHMUSTEXIST | FOS_FORCEFILESYSTEM);
+
+        if (!title.empty())
+            dialog->SetTitle(stdext::utf8_to_utf16(title).c_str());
+
+        if (SUCCEEDED(dialog->Show(nullptr))) {
+            IShellItem* item = nullptr;
+            if (SUCCEEDED(dialog->GetResult(&item))) {
+                PWSTR selected = nullptr;
+                if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &selected))) {
+                    result = stdext::utf16_to_utf8(selected);
+                    stdext::replace_all(result, "\\", "/");
+                    CoTaskMemFree(selected);
+                }
+                item->Release();
+            }
+        }
+        dialog->Release();
+    }
+
+    if (shouldUninitialize)
+        CoUninitialize();
+
+    return result;
 }
 
 bool Platform::isProcessRunning(const std::string_view name)

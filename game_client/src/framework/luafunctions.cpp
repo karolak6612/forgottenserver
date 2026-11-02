@@ -116,6 +116,11 @@ void Application::registerLuaFunctions()
     g_lua.registerSingletonClass("g_platform");
     g_lua.bindSingletonFunction("g_platform", "spawnProcess", &Platform::spawnProcess, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "getProcessId", &Platform::getProcessId, &g_platform);
+    g_lua.bindSingletonFunction("g_platform", "startChildProcess", &Platform::startChildProcess, &g_platform);
+    g_lua.bindSingletonFunction("g_platform", "isChildProcessRunning", &Platform::isChildProcessRunning, &g_platform);
+    g_lua.bindSingletonFunction("g_platform", "terminateChildProcess", &Platform::terminateChildProcess, &g_platform);
+    g_lua.bindSingletonFunction("g_platform", "pickFile", &Platform::pickFile, &g_platform);
+    g_lua.bindSingletonFunction("g_platform", "pickFolder", &Platform::pickFolder, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "isProcessRunning", &Platform::isProcessRunning, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "copyFile", &Platform::copyFile, &g_platform);
     g_lua.bindSingletonFunction("g_platform", "fileExists", &Platform::fileExists, &g_platform);
@@ -950,6 +955,10 @@ void Application::registerLuaFunctions()
     g_lua.bindClassMemberFunction<UITextEdit>("setCursorVisible", &UITextEdit::setCursorVisible);
     g_lua.bindClassMemberFunction<UITextEdit>("setChangeCursorImage", &UITextEdit::setChangeCursorImage);
     g_lua.bindClassMemberFunction<UITextEdit>("setTextHidden", &UITextEdit::setTextHidden);
+    // Settable from OTML but previously unreachable from Lua.
+    g_lua.bindClassMemberFunction<UITextEdit>("setPlaceholder", &UITextEdit::setPlaceholder);
+    g_lua.bindClassMemberFunction<UITextEdit>("setPlaceholderColor", &UITextEdit::setPlaceholderColor);
+    g_lua.bindClassMemberFunction<UITextEdit>("setPlaceholderAlign", &UITextEdit::setPlaceholderAlign);
     g_lua.bindClassMemberFunction<UITextEdit>("setValidCharacters", &UITextEdit::setValidCharacters);
     g_lua.bindClassMemberFunction<UITextEdit>("setShiftNavigation", &UITextEdit::setShiftNavigation);
     g_lua.bindClassMemberFunction<UITextEdit>("setMultiline", &UITextEdit::setMultiline);
