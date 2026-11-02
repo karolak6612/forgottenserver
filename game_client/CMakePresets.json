@@ -10,7 +10,7 @@
       "name": "base",
       "hidden": true,
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/${presetName}",
+      "binaryDir": "${sourceDir}/../build/client-${presetName}",
       "cacheVariables": {
         "CMAKE_TOOLCHAIN_FILE": {
           "value": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
@@ -105,7 +105,7 @@
       "displayName": "Windows - Debug (MSBuild)",
       "description": "Windows debug build using the Visual Studio generator",
       "generator": "Visual Studio 17 2022",
-      "binaryDir": "${sourceDir}/build/${presetName}",
+      "binaryDir": "${sourceDir}/../build/client-${presetName}",
       "cacheVariables": {
         "ASAN_ENABLED": "ON",
         "TOGGLE_PRE_COMPILED_HEADER": "OFF",

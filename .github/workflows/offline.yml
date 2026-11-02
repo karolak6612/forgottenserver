@@ -55,13 +55,13 @@ jobs:
 
       - name: Run tests
         working-directory: game_server
-        run: ctest --test-dir build -C Debug --output-on-failure
+        run: ctest --test-dir ../build/server -C Debug --output-on-failure
 
       - name: Offline server smoke test
         working-directory: game_server
         run: |
           rm -f ready.json
-          ./build/Debug/tfs --offline --ready-file=ready.json \
+          ./../build/server/Debug/tfs --offline --ready-file=ready.json \
             --game-port=17172 --status-port=17171 --http-port=18080 > server.log 2>&1 &
           server_pid=$!
           trap 'kill $server_pid 2>/dev/null || true' EXIT
@@ -105,7 +105,7 @@ jobs:
             "protocol": 1310,
             "client": { "dir": "$work/assets", "assetVersion": 1310 },
             "server": {
-              "executable": "$PWD/game_server/build/Debug/tfs",
+              "executable": "$PWD/build/server/Debug/tfs",
               "workDir": "$PWD/game_server",
               "itemsOtb": "$PWD/game_server/data/items/items.otb",
               "map": "$PWD/game_server/data/world/forgotten.otbm",
@@ -124,7 +124,7 @@ jobs:
           python3 tools/validate_session.py "$work/session.json"
 
           cd game_server
-          ./build/Debug/tfs --offline --session="$work/session.json" \
+          ./../build/server/Debug/tfs --offline --session="$work/session.json" \
             --ready-file="$work/ready.json" --ready-token=ci-token \
             --parent-pid=$$ > "$work/server.log" 2>&1 &
           server_pid=$!
@@ -164,7 +164,7 @@ jobs:
           wait "$server_pid" || true
 
           # A server whose launcher is already gone must stop by itself.
-          ./build/Debug/tfs --offline --session="$work/session.json" \
+          ./../build/server/Debug/tfs --offline --session="$work/session.json" \
             --ready-file="$work/orphan.json" --ready-token=orphan \
             --parent-pid=999999999 > "$work/orphan.log" 2>&1 &
           orphan_pid=$!

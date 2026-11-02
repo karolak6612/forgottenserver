@@ -59,7 +59,7 @@ $errPath = Join-Path $env:TEMP "tfs-legacy-$Version.err.log"
 $databasePath = Join-Path $env:TEMP "tfs-legacy-$Version.sqlite"
 $token = [guid]::NewGuid().ToString('N')
 
-$exe = Join-Path $server 'build\RelWithDebInfo\tfs.exe'
+$exe = Join-Path $server 'bin\tfs.exe'
 if (!(Test-Path $exe)) {
     throw "Server executable not found: $exe. Build the offline preset first."
 }
@@ -122,7 +122,7 @@ try {
     Write-Host "  otb:   $($ready.itemsOtb.path) (v$($ready.itemsOtb.major).$($ready.itemsOtb.minor).$($ready.itemsOtb.build))"
     Write-Host "  login: 127.0.0.1:$($ready.httpPort)  protocol $($ready.protocol.version)"
     Write-Host "  db:    $databasePath"
-    Write-Host "  client: game_client\otclient.exe --asset-version=$Version"
+    Write-Host "  client: game_client\bin\otclient.exe --asset-version=$Version"
     if ($ShowServer) {
         Write-Host '  server output: visible console window'
     } else {

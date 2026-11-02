@@ -66,11 +66,11 @@ def default_session(work: Path) -> Path:
             + "\n  ".join(missing)
         )
 
-    executable = SERVER / "build" / "RelWithDebInfo" / "tfs.exe"
+    executable = SERVER / "bin" / "tfs.exe"
     if not executable.is_file():
-        executable = SERVER / "build" / "RelWithDebInfo" / "tfs"
+        executable = SERVER / "bin" / "tfs"
     if not executable.is_file():
-        raise SystemExit(f"server executable not found under {SERVER / 'build'}; build the offline preset first")
+        raise SystemExit(f"server executable not found under {SERVER / 'bin'}; build the offline preset first")
 
     session = {
         "schema": SCHEMA,
@@ -166,7 +166,7 @@ def require_loopback_only(ports: list[int]) -> None:
 
 
 def run_client(session_path: Path, work: Path, timeout: float) -> dict:
-    client = CLIENT / ("otclient.exe" if os.name == "nt" else "otclient")
+    client = CLIENT / "bin" / ("otclient.exe" if os.name == "nt" else "otclient")
     if not client.is_file():
         raise SystemExit(f"client executable not found: {client}")
 

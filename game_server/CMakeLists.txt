@@ -141,6 +141,16 @@ add_subdirectory(src)
 add_executable(tfs ${tfs_MAIN})
 target_link_libraries(tfs tfslib)
 
+# Keep build output out of the source tree: release binaries (and the DLLs
+# vcpkg deploys beside them) go to game_server/bin, which is ignored by Git.
+# The server resolves data/, config.lua and key.pem from its working
+# directory, not from the executable, so run it from game_server/.
+# Debug stays in the build tree, where ctest finds it through $<TARGET_FILE>.
+set_target_properties(tfs PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${CMAKE_SOURCE_DIR}/bin"
+    RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_SOURCE_DIR}/bin"
+)
+
 ### INTERPROCEDURAL_OPTIMIZATION ###
 include(CheckIPOSupported)
 check_ipo_supported(RESULT result OUTPUT error)

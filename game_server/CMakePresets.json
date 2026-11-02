@@ -5,7 +5,7 @@
       "name": "default",
       "description": "Generate Ninja project files",
       "generator": "Ninja Multi-Config",
-      "binaryDir": "${sourceDir}/build",
+      "binaryDir": "${sourceDir}/../build/server",
       "cacheVariables": {
         "USE_SQLITE": "OFF",
         "USE_MYSQL": "ON"

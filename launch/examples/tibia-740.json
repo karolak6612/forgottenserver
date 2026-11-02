@@ -8,7 +8,7 @@
     "assetVersion": 740
   },
   "server": {
-    "executable": "../../game_server/build/RelWithDebInfo/tfs.exe",
+    "executable": "../../game_server/bin/tfs.exe",
     "workDir": "../../game_server",
     "itemsOtb": "../../game_client/test_clients/Tibia740/items.otb",
     "map": "../../game_client/test_clients/Tibia740/Tibia74.otbm",

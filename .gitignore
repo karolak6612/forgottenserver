@@ -20,7 +20,11 @@
 x64/
 build/
 build-*/
+# Built executables and the DLLs deployed beside them; source trees hold no
+# build output of their own.
 [Bb]in/
+/game_server/bin/
+/game_client/bin/
 [Oo]bj/
 cmake-build-*/
 vcpkg_installed/
