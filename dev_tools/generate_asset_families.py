@@ -1,4 +1,4 @@
-#!/usr/game/env python3
+#!/usr/bin/env python3
 """Generate src_client/data/asset-families.json.
 
 The OTClient DAT loader does not check DAT signatures. It selects the DAT

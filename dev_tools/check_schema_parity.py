@@ -1,4 +1,4 @@
-#!/usr/game/env python3
+#!/usr/bin/env python3
 """Check that the MySQL and SQLite schemas describe the same tables/columns."""
 
 from __future__ import annotations

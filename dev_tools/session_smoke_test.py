@@ -1,4 +1,4 @@
-#!/usr/game/env python3
+#!/usr/bin/env python3
 """Launch the server from a session file and verify the launch contract.
 
 Checks, in order:

@@ -68,7 +68,16 @@ function Import-MsvcEnvironment {
     }
 
     Write-Host "==> Using MSVC from $install" -ForegroundColor Cyan
-    foreach ($line in & cmd.exe /c "`"$vcvars`" >nul && set") {
+
+    # vcvars64.bat shells out to vswhere itself, so its own directory has to be
+    # reachable; without it the batch writes a "not recognized" line to stderr,
+    # which PowerShell surfaces as a NativeCommandError even though it is benign.
+    $installerDir = Split-Path $vswhere -Parent
+    if (($env:PATH -split ';') -notcontains $installerDir) {
+        $env:PATH = "$installerDir;$env:PATH"
+    }
+
+    foreach ($line in & cmd.exe /c "`"$vcvars`" >nul 2>nul && set") {
         if ($line -match '^([^=]+)=(.*)$') {
             Set-Item -Path "env:$($matches[1])" -Value $matches[2]
         }

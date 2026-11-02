@@ -1,4 +1,4 @@
-#!/usr/game/env python3
+#!/usr/bin/env python3
 """Validate a launch session file (see session/README.md).
 
 Checks the schema version, the client asset fields, that the DAT layout version
