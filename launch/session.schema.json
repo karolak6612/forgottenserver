@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/karolak6612/forgottenserver/launch/session.schema.json",
+  "title": "Local launch session",
+  "description": "One offline test session: which client assets to render with, and which files the server should start from. Written by the OTClient session menu or by an external editor such as Remere's Map Editor Redux, and consumed by both otclient and tfs.",
+  "type": "object",
+  "required": ["schema"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "otlocal.session/1",
+      "description": "Contract version. Readers must reject anything else."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,64}$",
+      "description": "Stable identifier; also the default per-session database name."
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable label shown in the session list."
+    },
+    "protocol": {
+      "type": "integer",
+      "minimum": 1310,
+      "maximum": 1311,
+      "default": 1310,
+      "description": "Wire protocol. The server speaks only 1310/1311 regardless of the asset version."
+    },
+    "client": {
+      "type": "object",
+      "description": "What the client renders with. Optional: with nothing set the client uses the assets it already has installed under data/things/<version>/.",
+      "additionalProperties": false,
+      "properties": {
+        "dir": {
+          "type": ["string", "null"],
+          "description": "Folder holding Tibia.dat/Tibia.spr. A single .dat and .spr of any name is also accepted."
+        },
+        "dat": { "type": ["string", "null"], "description": "Explicit .dat path; overrides dir." },
+        "spr": { "type": ["string", "null"], "description": "Explicit .spr (or .cwm) path; overrides dir." },
+        "assetVersion": {
+          "type": ["integer", "null"],
+          "description": "DAT attribute layout to parse with (740, 800, 860, 1098, 1310, ...). Required when dir/dat/spr are set, unless the dir name ends in digits that name the version - a wrong layout renders garbage rather than failing. With no client paths it defaults to the protocol, so the installed pack matches the server's own datapack."
+        },
+        "sounds": { "type": ["string", "null"], "description": "Optional folder of client sound catalogs." }
+      }
+    },
+    "server": {
+      "type": "object",
+      "description": "How to start the server. Omitted paths mean the server uses its own data/ defaults.",
+      "additionalProperties": false,
+      "properties": {
+        "executable": { "type": ["string", "null"], "description": "Path to tfs/tfs.exe. Required when launch.manageServer is true." },
+        "workDir": { "type": ["string", "null"], "description": "Working directory for the server. Optional: the datapack root (the directory holding data/ and config.lua) is found by searching upwards from the executable, since a build puts tfs.exe two levels below it. data/, config.lua and key.pem resolve from here." },
+        "itemsOtb": { "type": ["string", "null"], "description": "items.otb to load instead of data/items/items.otb." },
+        "itemsXml": { "type": ["string", "null"], "description": "items.xml to load instead of data/items/items.xml." },
+        "map": { "type": ["string", "null"], "description": "Absolute .otbm to load instead of data/world/<mapName>.otbm." },
+        "spawns": { "type": ["string", "null"], "description": "Spawn XML. Only needed when the OTBM header does not name one; when set it wins over the header." },
+        "houses": { "type": ["string", "null"], "description": "House XML. Same rule as spawns." },
+        "database": { "type": ["string", "null"], "description": "SQLite file. Defaults to a per-session database so switching maps cannot resurrect a character at a stale position." },
+        "config": { "type": ["string", "null"], "description": "Alternate config.lua." },
+        "ports": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "game": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 7172 },
+            "status": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 7171 },
+            "http": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 8080 }
+          }
+        },
+        "extraArgs": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Extra command-line arguments appended verbatim."
+        }
+      }
+    },
+    "account": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "default": "1" },
+        "password": { "type": "string", "default": "1" },
+        "character": { "type": ["string", "null"], "description": "Character to select; blank or null means the first in the list." }
+      }
+    },
+    "launch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "manageServer": {
+          "type": "boolean",
+          "default": true,
+          "description": "true: the client starts the server and stops it on exit. false: something else already started it; the client only waits for the ready file."
+        },
+        "autoLogin": { "type": "boolean", "default": true },
+        "readyFile": { "type": ["string", "null"], "description": "Where the server writes its ready record. Generated per launch when omitted; required when manageServer is false." },
+        "readyTimeoutMs": { "type": "integer", "minimum": 1000, "default": 180000 }
+      }
+    }
+  }
+}

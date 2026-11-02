@@ -1,0 +1,19 @@
+{
+  "schema": "otlocal.session/1",
+  "id": "tibia-740",
+  "name": "Tibia 7.40 test",
+  "protocol": 1310,
+  "client": {
+    "dir": "../../game_client/test_clients/Tibia740",
+    "assetVersion": 740
+  },
+  "server": {
+    "executable": "../../game_server/build/RelWithDebInfo/tfs.exe",
+    "workDir": "../../game_server",
+    "itemsOtb": "../../game_client/test_clients/Tibia740/items.otb",
+    "map": "../../game_client/test_clients/Tibia740/Tibia74.otbm",
+    "ports": { "game": 7172, "status": 7171, "http": 8080 }
+  },
+  "account": { "name": "1", "password": "1", "character": "Druid" },
+  "launch": { "manageServer": true, "autoLogin": true, "readyTimeoutMs": 180000 }
+}
