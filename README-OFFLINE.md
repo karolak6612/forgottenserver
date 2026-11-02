@@ -5,12 +5,12 @@ without a MySQL/MariaDB service and binds all listeners to `127.0.0.1`.
 
 ## Run
 
-1. Keep `data/`, `key.pem`, `config.lua`, and `schema_sqlite.sql` next to the
-   executable.
+1. Run the server from `game_server/`, where `data/`, `key.pem`, `config.lua`
+   and `schema_sqlite.sql` live.
 2. Run:
 
 ```text
-tfs --offline
+build/RelWithDebInfo/tfs --offline
 ```
 
 The first launch creates `data/offline.sqlite` and seeds the demo account.
@@ -62,8 +62,8 @@ To load a map from a different client version, use the matching client-specific
 `items.otb` as well:
 
 ```text
-data/items/items.otb  <- game_client/test_clients/Tibia740/items.otb
-data/world/<map>.otbm <- the matching map
+--items-otb=game_client/test_clients/Tibia740/items.otb
+--map-file=game_client/test_clients/Tibia740/Tibia74.otbm
 ```
 
 With the matching 7.4 OTB and map, the server loaded a 65,000x65,000 map with
@@ -92,8 +92,9 @@ Run a matching server profile:
 tools\run_legacy_profile.ps1 -Version 1098
 ```
 
-The runner backs up the 13.10 `items.otb`, copies the matching map/OTB, starts
-the server, and restores the 13.10 defaults when it stops. Use
+The runner points the server at the matching map and `items.otb` with
+`--map-file` / `--items-otb`, and gives each profile its own SQLite database.
+Nothing in `game_server/data` is copied, overwritten or restored. Use
 `-RunSeconds 45` for an automated run, or `-ShowServer` to see the server
 console instead of the hidden log file (`%TEMP%\tfs-legacy-<version>.log`).
 
@@ -188,15 +189,78 @@ IDs, invalid item IDs, and placeholder outfits seen in `game_client\otclient.log
 --status-port=7171
 --http-port=8080
 --ready-file=runtime.json
+--ready-token=<nonce>
 --pid-file=server.pid
+--parent-pid=<pid>
+--session=<file.json>
+--items-otb=<file>
+--items-xml=<file>
+--map-file=<file.otbm>
+--spawn-file=<file>
+--house-file=<file>
+--database=<file>
 ```
 
-`--ready-file` writes the selected ports and PID after startup, for editor or
-launcher integration.
+The asset paths are what make a test stack possible without touching `data/`:
+point the server at any `items.otb`, `items.xml` and `.otbm` and it loads them
+in place. Spawn and house files are found next to the map when its header names
+them; the flags are for maps whose header is silent, and they win over it.
+
+`--ready-file` writes a status record after startup - success *and* failure -
+for editor or launcher integration:
+
+```json
+{ "schema": "otlocal.ready/1", "status": "ready", "pid": 18244, "token": "4f1c9a",
+  "gamePort": 7172, "statusPort": 7171, "httpPort": 8080,
+  "protocol": { "min": 1310, "max": 1311, "version": "13.10" },
+  "map": "E:/clients/Tibia740/Tibia74.otbm", "mapName": "Tibia74",
+  "itemsOtb": { "path": "E:/clients/Tibia740/items.otb", "major": 1, "minor": 1, "build": 1 } }
+```
+
+A failed startup writes `"status": "error"` with a `"message"`, so a launcher
+reports the problem instead of waiting out its timeout. Pass `--ready-token`
+and check it: a record left behind by an earlier run is otherwise
+indistinguishable from a live one.
+
+`--parent-pid=<pid>` shuts the server down once that process is gone, which
+keeps a crashed launcher from leaving an orphan behind.
+
+## Launch sessions
+
+A **session** is one JSON file describing a whole test: the client assets to
+render with, and the files the server starts from. The client's session menu and
+Remere's Map Editor Redux both write this format, and the server reads it
+directly:
+
+```text
+build/RelWithDebInfo/tfs --offline --session=C:/sessions/tibia-740.json
+```
+
+The client can run the entire flow - mount the assets, start the server, wait
+for the ready record, log in:
+
+```text
+game_client/otclient.exe --session=C:/sessions/tibia-740.json
+```
+
+Or pick assets without a session file at all:
+
+```text
+game_client/otclient.exe --client-dir=E:/clients/Tibia740 --asset-version=740
+```
+
+Schema, handshake and the editor integration: [`launch/README.md`](launch/README.md).
+
+Checks:
+
+```text
+python tools/validate_session.py launch/examples/tibia-740.json
+python tools/session_smoke_test.py
+```
 
 ## Building
 
-Use the offline presets:
+Use the offline presets, from `game_server/`:
 
 ```text
 cmake --preset offline
@@ -213,5 +277,7 @@ cmake --preset offline-tests
 cmake --build --preset offline-tests --config Debug
 ctest --test-dir build -C Debug --output-on-failure
 ```
+
+(also from `game_server/`)
 
 The default CMake presets still build the MySQL/MariaDB backend.

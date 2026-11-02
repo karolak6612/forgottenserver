@@ -57,7 +57,7 @@ Approximate source inventory:
 | Group | Representative modules |
 | --- | --- |
 | Core/runtime | `corelib`, `gamelib`, `modulelib`, `startup` |
-| Client shell | `client`, `client_assets`, `client_entergame`, `client_serverlist`, `client_options`, `client_topmenu`, `client_bottommenu`, `client_background`, `client_debug_info`, `client_locales`, `client_styles`, `client_terminal` |
+| Client shell | `client`, `client_assets`, `client_entergame`, `client_serverlist`, `client_localserver`, `client_options`, `client_topmenu`, `client_bottommenu`, `client_background`, `client_debug_info`, `client_locales`, `client_styles`, `client_terminal` |
 | Game UI | `game_interface`, `game_things`, `game_walk`, `game_inventory`, `game_containers`, `game_skills`, `game_battle`, `game_minimap`, `game_console`, `game_hotkeys`, `game_actionbar`, `game_market`, `game_store`, `game_outfit`, `game_playermount`, `game_questlog`, `game_cyclopedia`, `game_compendium`, `game_forge`, `game_wheel`, `game_proficiency`, `game_blessing`, `game_prey`, `game_imbuing`, `game_shop` |
 | Optional mods | `client_mods`, `client_profiles`, `client_textedit`, `game_bot`, `game_buttons`, `game_itemselector`, `game_tasks` |
 
@@ -145,6 +145,61 @@ Do not attempt to use the current server with the client's 7.4, 8.6, or 10.98
 modes. Those client modes require a matching server backend or a protocol
 translation layer, which is out of scope for this server distribution.
 
+## 4b. Local test sessions
+
+The client can store named **sessions** and launch the server for them. A
+session names the client assets to render with and the files the server starts
+from; `launch/README.md` is the contract, shared with Remere's Map Editor
+Redux.
+
+`modules/client_localserver/`:
+
+| File | Purpose |
+| --- | --- |
+| `session.lua` | Read/write `/sessions/*.json`, resolve paths, validate before launching |
+| `launcher.lua` | Start the server as a managed child, poll the ready record, log in |
+| `localserver.lua` | Session list and the launch flow |
+| `sessioneditor.lua` | The editor: every path in one place, with per-field validation |
+
+Entry point: the **Local Server** button in the Enter Game window. Headless:
+
+```text
+otclient.exe --session=<file.json>
+otclient.exe --client-dir=<folder> --asset-version=740
+otclient.exe --session=<file> --session-result=<file> --exit-after-login
+```
+
+### Asset resolution
+
+`modules/game_things/things.lua` picks the first of:
+
+1. `--client-dir=` / `--dat=` / `--spr=`
+2. the session's `client.dir` / `client.dat` / `client.spr`
+3. the `asset-dir` setting
+4. `OTCLIENT_ASSET_DIR`
+5. the unchanged `/data/things/<assetVersion>/` default
+
+An external folder is mounted into the virtual file system at
+`/session/things` (sounds at `/session/sounds`) using the mount-point argument
+now passed through by `ResourceManager::addSearchPath`. With no session,
+nothing is mounted and the installed-pack path runs exactly as before, so a
+plain launch carries no regression risk.
+
+`assetVersion` is never inferred from the protocol: the DAT has no usable
+version marker and the wrong layout family renders garbage rather than failing.
+It must be explicit, or derivable from trailing digits in the folder name
+(`Tibia740`, `clients/1098`).
+
+### Managed child processes
+
+`Platform` gained `startChildProcess`, `isChildProcessRunning`,
+`terminateChildProcess` and `pickFile`. On Windows the child joins a job object
+with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, so a server started by the client
+cannot outlive it even if the client is killed; the server is also given
+`--parent-pid`. `pickFile` wraps `GetOpenFileNameW`, and returns an empty
+string where there is no native dialog, leaving the editor's fields as plain
+text entry.
+
 ## 5. Client assets
 
 Versioned client assets are not committed; they stay in the standard ignored
@@ -204,6 +259,7 @@ truth: the client's asset contract requires `data/things/<version>/` and
 | `modules/game_features/features.lua` | Feature flags by client version |
 | `modules/game_things/things.lua` | DAT/SPR vs modern appearance/static-data loading |
 | `modules/client_entergame/entergame.lua` | Login form, HTTP login flow, character list handoff |
+| `modules/client_localserver/` | Local test sessions: storage, validation, server launch, login |
 | `src/framework/net/httplogin.cpp` | HTTP/HTTPS login transport and JSON parsing |
 | `src/client/protocolgameparse.cpp` | Server packet parsing with version gates |
 | `src/client/protocolgamesend.cpp` | Client packet sending |
@@ -351,6 +407,16 @@ behaviour is unchanged. `vcpkg-configuration.json` already points at
 
 ## 9. Current gaps and risks
 
+- **A layout feedback loop can stop the client before it shows its window.**
+  `GraphicalApplication::run()` does `poll()` *before* `g_window.show()`, so an
+  endless relayout in that first poll leaves the process alive, burning a core,
+  with no GUI and no further events or timers - and `otclient.log` simply ends
+  at `Startup done :]`. The trigger found here was `MiniWindowContents` with
+  `fit-children: true`: the MiniWindow sizes its contents panel, so a panel that
+  resizes itself to its children fights that forever. Use a plain
+  `layout: verticalBox` on `MiniWindowContents`, as every stock module does.
+  To diagnose: `cdb -pv -p <pid> -c "~0k 40; qd"` and look for
+  `UIVerticalLayout::internalUpdate` under `executeDeferEvents`.
 - **Assets are local-only.** Bootstrap them with
   `tools\bootstrap_client_assets.ps1`; do not commit them.
 - **13.10 sprite sheets are not installed.** The 13.10 metadata is present for
