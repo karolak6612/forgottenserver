@@ -245,8 +245,12 @@ function LocalServer.duplicateSelected()
         return
     end
 
-    local copy = table.copy(session)
-    copy.id = (session.id or 'session') .. '-copy'
+    -- Recursive, or the copy shares the client/server/account subtables with
+    -- the session it was copied from and editing one would change both.
+    local copy = table.recursivecopy(session)
+    -- The id is the filename: '-copy' alone collides on the second duplicate,
+    -- which would then overwrite the first instead of becoming its own session.
+    copy.id = LocalSession.uniqueId((session.id or 'session') .. '-copy')
     copy.name = LocalSession.uniqueName((session.name or session.id) .. ' (copy)')
     SessionEditor.open(copy, true)
 end
