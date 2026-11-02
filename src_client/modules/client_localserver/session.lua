@@ -284,6 +284,15 @@ function LocalSession.list()
     return sessions
 end
 
+-- Where the store's session files land on disk, for ${SESSION} and friends.
+function LocalSession.storeDir()
+    local work = (g_resources.getWorkDir() or ''):gsub('[/\\]$', '')
+    if work == '' then
+        return nil
+    end
+    return work .. LocalSession.DIR
+end
+
 -- Read a session from the virtual file system (the client's own store).
 function LocalSession.read(virtualPath)
     if not g_resources.fileExists(virtualPath) then
@@ -303,6 +312,11 @@ function LocalSession.read(virtualPath)
     end
 
     session.id = session.id or baseName(virtualPath):gsub('%.json$', '')
+
+    -- Same meaning as for a session read from a file: ${SESSION} and relative
+    -- paths point at the folder the session itself lives in. Stored sessions
+    -- live under the client's own tree, so that folder is known here.
+    session.__baseDir = LocalSession.storeDir()
     return session
 end
 
@@ -550,12 +564,30 @@ function LocalSession.validate(session)
         end
     end
 
+    --[[ Each session gets its own database unless one was named.
+
+      Left to the server's own default every session shares one SQLite file, so
+      logging into a 1098 session would resume the character the 740 session
+      saved - same position, same item ids - and the two worlds appear mixed.
+      The store folder is beside the session file and already exists.
+    ]]
+    local database = LocalSession.resolve(session, server.database)
+    if not database then
+        local base = session.__baseDir and session.__baseDir:gsub('[/\\]$', '')
+        if base and base ~= '' then
+            database = base .. '/' .. (session.id or 'session') .. '.sqlite'
+        else
+            warn('no database named and the session folder is unknown; this session ' ..
+                     'shares one database with every other session')
+        end
+    end
+
     result.server = {
         executable = executable,
         workDir = workDir,
         paths = paths,
         ports = resolvedPorts,
-        database = LocalSession.resolve(session, server.database),
+        database = database,
         extraArgs = server.extraArgs or {},
         manageServer = manageServer,
         readyFile = LocalSession.resolve(session, launch.readyFile),

@@ -183,7 +183,23 @@ bool load(const std::string& path)
 	readPath(*server, "map", ConfigManager::MAP_FILE);
 	readPath(*server, "spawns", ConfigManager::SPAWN_FILE);
 	readPath(*server, "houses", ConfigManager::HOUSE_FILE);
-	readPath(*server, "database", ConfigManager::SQLITE_DB);
+	/* Without a database of its own every session shares the datapack's
+	 * data/offline.sqlite, so logging into a 1098 session resumes the character
+	 * a 740 session saved - same position, same item ids - and the two worlds
+	 * look mixed. The session's own folder is per-session by definition. */
+	if (!readPath(*server, "database", ConfigManager::SQLITE_DB)) {
+		std::string name;
+		if (const auto* id = root.if_contains("id"); id && id->is_string()) {
+			// A session id is a file name, but this one was handed to us.
+			name = std::filesystem::path{std::string_view{id->get_string()}}.filename().generic_string();
+		}
+		if (name.empty() || name == "." || name == "..") {
+			name = file.stem().generic_string();
+		}
+
+		ConfigManager::setString(ConfigManager::SQLITE_DB,
+		                         (sessionDir / (name + ".sqlite")).lexically_normal().generic_string());
+	}
 
 	if (const auto* ports = getObject(*server, "ports")) {
 		readPort(*ports, "game", ConfigManager::GAME_PORT);
