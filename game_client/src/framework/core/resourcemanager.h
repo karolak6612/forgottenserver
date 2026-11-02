@@ -38,7 +38,10 @@ public:
     void setUserDirOverride(const std::string& path) { m_userDirOverride = path; }
     bool setWriteDir(const std::string& writeDir, bool create = false);
 
-    bool addSearchPath(const std::string& path, bool pushFront = false);
+    /* mountPoint places the directory at a chosen location in the virtual file
+     * system instead of its root, so assets kept outside the client tree can be
+     * mounted where the loaders expect them (see modules/game_things). */
+    bool addSearchPath(const std::string& path, bool pushFront = false, const std::string& mountPoint = "");
     bool removeSearchPath(const std::string& path);
     void searchAndAddPackages(const std::string& packagesDir, const std::string& packageExt);
 

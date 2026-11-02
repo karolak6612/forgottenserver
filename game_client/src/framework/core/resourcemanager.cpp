@@ -414,14 +414,16 @@ bool ResourceManager::setWriteDir(const std::string& writeDir, bool)
     return true;
 }
 
-bool ResourceManager::addSearchPath(const std::string& path, const bool pushFront)
+bool ResourceManager::addSearchPath(const std::string& path, const bool pushFront, const std::string& mountPoint)
 {
+    const char* const mount = mountPoint.empty() ? nullptr : mountPoint.c_str();
+
     std::string savePath = path;
-    if (!PHYSFS_mount(path.c_str(), nullptr, pushFront ? 0 : 1)) {
+    if (!PHYSFS_mount(path.c_str(), mount, pushFront ? 0 : 1)) {
         bool found = false;
         for (const auto& searchPath : m_searchPaths) {
             std::string newPath = searchPath + path;
-            if (PHYSFS_mount(newPath.c_str(), nullptr, pushFront ? 0 : 1)) {
+            if (PHYSFS_mount(newPath.c_str(), mount, pushFront ? 0 : 1)) {
                 savePath = newPath;
                 found = true;
                 break;

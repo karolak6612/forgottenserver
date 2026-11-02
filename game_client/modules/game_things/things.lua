@@ -3,12 +3,165 @@ ThingsLoaderController = Controller:new()
 local filename = nil
 local loaded = false
 
+-- Assets that live outside the client tree (a session, or --client-dir) are
+-- mounted here. Nothing is mounted for a plain launch, which keeps the
+-- /data/things/<version>/ path below byte-for-byte identical to before.
+local SESSION_THINGS = '/session/things'
+local SESSION_SOUNDS = '/session/sounds'
+
+local sessionAssets = nil
+local mountedPaths = {}
+
 function setFileName(name)
     filename = name
 end
 
 function isLoaded()
     return loaded
+end
+
+--[[ Point the loader at assets outside the client tree.
+
+  assets = {
+      dir = '<folder holding the dat/spr>',   -- optional
+      dat = '<explicit .dat path>',           -- optional, overrides dir
+      spr = '<explicit .spr/.cwm path>',      -- optional, overrides dir
+      sounds = '<folder of sound catalogs>',  -- optional
+      assetVersion = 740,                     -- DAT layout; required
+  }
+
+  Pass nil to go back to the installed /data/things/<version>/ packs.
+]]
+function setSessionAssets(assets)
+    sessionAssets = assets
+end
+
+function getSessionAssets()
+    return sessionAssets
+end
+
+local function unmountSessionAssets()
+    for _, realPath in ipairs(mountedPaths) do
+        g_resources.removeSearchPath(realPath)
+    end
+    mountedPaths = {}
+end
+
+local function mountAt(realPath, mountPoint)
+    if not realPath or realPath == '' then
+        return false
+    end
+
+    -- pushFront so session assets win over anything already installed.
+    if not g_resources.addSearchPath(realPath, true, mountPoint) then
+        g_logger.error(string.format('[game_things] Unable to mount %s at %s', realPath, mountPoint))
+        return false
+    end
+
+    table.insert(mountedPaths, realPath)
+    return true
+end
+
+local function parentDir(path)
+    return path:match('^(.*)[/\\][^/\\]*$')
+end
+
+local function baseName(path)
+    return path:match('([^/\\]+)$') or path
+end
+
+-- Find the single asset of a given kind in the mounted session folder. Prefers
+-- the conventional Tibia.<ext>; otherwise accepts exactly one candidate rather
+-- than guessing between several.
+local function findMounted(extensions)
+    local files = g_resources.listDirectoryFiles(SESSION_THINGS) or {}
+
+    for _, extension in ipairs(extensions) do
+        for _, file in ipairs(files) do
+            if file:lower() == 'tibia' .. extension then
+                return file
+            end
+        end
+    end
+
+    local matches = {}
+    for _, file in ipairs(files) do
+        for _, extension in ipairs(extensions) do
+            if file:lower():ends(extension) then
+                table.insert(matches, file)
+            end
+        end
+    end
+
+    if #matches == 1 then
+        return matches[1]
+    end
+
+    if #matches == 0 then
+        g_logger.error(string.format('[game_things] No %s file in the session assets', table.concat(extensions, '/')))
+    else
+        g_logger.error(string.format('[game_things] Ambiguous %s in the session assets (%s); name one explicitly',
+                table.concat(extensions, '/'), table.concat(matches, ', ')))
+    end
+    return nil
+end
+
+-- Mount the session assets and return their virtual dat/spr paths, or nil to
+-- fall back to the installed packs.
+local function resolveSessionPaths()
+    if not sessionAssets then
+        return nil
+    end
+
+    -- A session may carry only an asset version, meaning "render with the
+    -- installed data/things/<version>/ pack". Nothing to mount in that case.
+    local hasPaths = (sessionAssets.dir and sessionAssets.dir ~= '') or
+                         (sessionAssets.dat and sessionAssets.dat ~= '') or
+                         (sessionAssets.spr and sessionAssets.spr ~= '')
+    if not hasPaths then
+        unmountSessionAssets()
+        return nil
+    end
+
+    unmountSessionAssets()
+
+    local datName, sprName
+
+    if sessionAssets.dir and sessionAssets.dir ~= '' then
+        if not mountAt(sessionAssets.dir, SESSION_THINGS) then
+            return nil
+        end
+    end
+
+    if sessionAssets.dat and sessionAssets.dat ~= '' then
+        if mountAt(parentDir(sessionAssets.dat), SESSION_THINGS) then
+            datName = baseName(sessionAssets.dat)
+        end
+    end
+
+    if sessionAssets.spr and sessionAssets.spr ~= '' then
+        if mountAt(parentDir(sessionAssets.spr), SESSION_THINGS) then
+            sprName = baseName(sessionAssets.spr)
+        end
+    end
+
+    datName = datName or findMounted({ '.dat' })
+    sprName = sprName or findMounted({ '.spr', '.cwm' })
+
+    if not datName or not sprName then
+        unmountSessionAssets()
+        return nil
+    end
+
+    if sessionAssets.sounds and sessionAssets.sounds ~= '' then
+        mountAt(sessionAssets.sounds, SESSION_SOUNDS)
+    end
+
+    return {
+        dat = SESSION_THINGS .. '/' .. datName,
+        spr = SESSION_THINGS .. '/' .. sprName,
+        sounds = sessionAssets.sounds and SESSION_SOUNDS or nil,
+    }
 end
 
 local function tryLoadDatWithFallbacks(datPath)
@@ -41,7 +194,29 @@ local function tryLoadDatWithFallbacks(datPath)
     return false
 end
 
+-- Trailing digits in a folder name, e.g. .../Tibia740 or .../clients/1098.
+local function versionFromDirName(path)
+    if not path or path == '' then
+        return nil
+    end
+    return tonumber(baseName(path):match('(%d%d%d%d?)$') or '')
+end
+
 local function getAssetVersion(protocolVersion)
+    if sessionAssets then
+        -- The DAT carries no usable version marker and the wrong layout family
+        -- renders garbage rather than failing, so this is never guessed from
+        -- the protocol for external assets.
+        local version = tonumber(sessionAssets.assetVersion or '') or versionFromDirName(sessionAssets.dir)
+        if version and version > 0 then
+            return version
+        end
+
+        g_logger.error(
+            '[game_things] Session assets need an explicit assetVersion (or a folder name ending in the version).')
+        return nil
+    end
+
     local envVersion = tonumber(os.getenv('OTCLIENT_ASSET_VERSION') or '')
     if envVersion and envVersion > 0 then
         return envVersion
@@ -57,6 +232,14 @@ end
 local function load(version)
     local errorList = {}
     local assetVersion = getAssetVersion(version)
+    if not assetVersion then
+        loaded = false
+        displayErrorBox(tr('Error'),
+            tr('The selected client assets have no asset version. Set it in the session before launching.'))
+        return
+    end
+
+    local sessionPaths = resolveSessionPaths()
     local useLegacyAssets = assetVersion < 1281
     g_game.setAssetVersion(assetVersion)
 
@@ -78,7 +261,8 @@ local function load(version)
     end
 
     if not useLegacyAssets then
-        local filePath = resolvepath(string.format('/data/things/%d/', assetVersion))
+        local filePath = sessionPaths and (SESSION_THINGS .. '/') or
+                             resolvepath(string.format('/data/things/%d/', assetVersion))
         if not g_things.loadAppearances(filePath) then
             errorList[#errorList + 1] = "Couldn't load assets"
         end
@@ -91,7 +275,11 @@ local function load(version)
         end
     else
         local datPath, sprPath
-        if filename then
+        if sessionPaths then
+            -- Mounted from outside the client tree; the names are taken as-is.
+            datPath = sessionPaths.dat
+            sprPath = sessionPaths.spr
+        elseif filename then
             datPath = resolvepath('/data/things/' .. filename)
             sprPath = resolvepath('/data/things/' .. filename)
         else
@@ -125,7 +313,9 @@ local function load(version)
         -- sound files are optional, this means that failing to load them
         -- will not block logging into game
         if g_sounds then
-            g_sounds.loadClientFiles(resolvepath(string.format('/data/sounds/%d/', assetVersion)))
+            local soundPath = (sessionPaths and sessionPaths.sounds) and (SESSION_SOUNDS .. '/') or
+                                  resolvepath(string.format('/data/sounds/%d/', assetVersion))
+            g_sounds.loadClientFiles(soundPath)
         end
         return
     end
