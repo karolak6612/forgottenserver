@@ -74,6 +74,17 @@ enum string_config_t
 	CONFIG_FILE,
 	SQLITE_DB,
 
+	// Launcher overrides: empty means "use the built-in data/ path". Set from
+	// the command line or a session file, never from config.lua.
+	ITEMS_OTB_FILE,
+	ITEMS_XML_FILE,
+	MAP_FILE,
+	SPAWN_FILE,
+	HOUSE_FILE,
+	READY_TOKEN,
+	SESSION_FILE,
+	SESSION_NAME,
+
 	LAST_STRING_CONFIG /* this must be the last one */
 };
 
@@ -127,6 +138,9 @@ enum integer_config_t
 	PATHFINDING_INTERVAL,
 	PATHFINDING_DELAY,
 
+	// Launcher override: when set, the server exits once this process is gone.
+	PARENT_PID,
+
 	LAST_INTEGER_CONFIG /* this must be the last one */
 };
 
@@ -139,6 +153,12 @@ const std::string& getString(string_config_t what);
 int32_t getNumber(integer_config_t what);
 bool getBoolean(boolean_config_t what);
 float getExperienceStage(uint32_t level);
+
+// Resolved asset paths: the launcher override when set, otherwise the datapack
+// default under data/. Always use these instead of hardcoding the data/ path.
+std::string itemsOtbPath();
+std::string itemsXmlPath();
+std::string mapPath();
 
 bool setString(string_config_t what, std::string_view value);
 bool setNumber(integer_config_t what, int32_t value);

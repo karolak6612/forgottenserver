@@ -102,10 +102,13 @@ public:
 	 */
 	static bool loadSpawns(Map* map, bool isCalledByLua)
 	{
-		if (map->spawnfile.empty()) {
-			// OTBM file doesn't tell us about the spawnfile, lets guess it is mapname-spawn.xml.
-			map->spawnfile = getString(ConfigManager::MAP_NAME);
-			map->spawnfile += "-spawn.xml";
+		// An explicit launcher override wins over the OTBM header.
+		if (const std::string& configured = getString(ConfigManager::SPAWN_FILE); !configured.empty()) {
+			map->spawnfile = configured;
+		} else if (map->spawnfile.empty()) {
+			// OTBM file doesn't tell us about the spawnfile, lets guess it is mapname-spawn.xml,
+			// next to the map itself.
+			map->spawnfile = sidecarPath("-spawn.xml");
 		}
 
 		return map->spawns.loadFromXml(map->spawnfile.string(), isCalledByLua);
@@ -117,13 +120,24 @@ public:
 	 */
 	static bool loadHouses(Map* map)
 	{
-		if (map->housefile.empty()) {
-			// OTBM file doesn't tell us about the housefile, lets guess it is mapname-house.xml.
-			map->housefile = getString(ConfigManager::MAP_NAME);
-			map->housefile += "-house.xml";
+		// An explicit launcher override wins over the OTBM header.
+		if (const std::string& configured = getString(ConfigManager::HOUSE_FILE); !configured.empty()) {
+			map->housefile = configured;
+		} else if (map->housefile.empty()) {
+			// OTBM file doesn't tell us about the housefile, lets guess it is mapname-house.xml,
+			// next to the map itself.
+			map->housefile = sidecarPath("-house.xml");
 		}
 
 		return map->houses.loadHousesXML(map->housefile.string());
+	}
+
+	/* Build a path next to the main map, e.g. data/world/forgotten-spawn.xml.
+	 * Used when the OTBM header does not name its spawn/house file. */
+	static std::filesystem::path sidecarPath(std::string_view suffix)
+	{
+		const std::filesystem::path mapFile = ConfigManager::mapPath();
+		return mapFile.parent_path() / (mapFile.stem().string() + std::string{suffix});
 	}
 
 	const std::string& getLastErrorString() const { return errorString; }

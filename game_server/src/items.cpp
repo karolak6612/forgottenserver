@@ -317,7 +317,7 @@ void Items::clear()
 bool Items::reload()
 {
 	clear();
-	loadFromOtb("data/items/items.otb");
+	loadFromOtb(ConfigManager::itemsOtbPath());
 
 	if (!loadFromXml()) {
 		return false;
@@ -609,10 +609,12 @@ bool Items::loadFromOtb(const std::string& file)
 
 bool Items::loadFromXml()
 {
+	const std::string xmlPath = ConfigManager::itemsXmlPath();
+
 	pugi::xml_document doc;
-	pugi::xml_parse_result result = doc.load_file("data/items/items.xml");
+	pugi::xml_parse_result result = doc.load_file(xmlPath.c_str());
 	if (!result) {
-		printXMLError("Error - Items::loadFromXml", "data/items/items.xml", result);
+		printXMLError("Error - Items::loadFromXml", xmlPath, result);
 		return false;
 	}
 

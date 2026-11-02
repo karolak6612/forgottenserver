@@ -172,6 +172,12 @@ void Game::saveGameState()
 
 bool Game::loadMainMap(const std::string& filename)
 {
+	const std::string& mapFile = getString(ConfigManager::MAP_FILE);
+	if (!mapFile.empty()) {
+		// A launcher supplied an absolute .otbm; the datapack mapName is unused.
+		return map.loadMap(mapFile, true, false);
+	}
+
 	return map.loadMap("data/world/" + filename + ".otbm", true, false);
 }
 

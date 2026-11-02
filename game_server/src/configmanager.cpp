@@ -199,7 +199,10 @@ bool ConfigManager::load()
 		string[MAP_NAME] = getGlobalString(L, "mapName", "forgotten");
 		string[MAP_AUTHOR] = getGlobalString(L, "mapAuthor", "Unknown");
 		string[HOUSE_RENT_PERIOD] = getGlobalString(L, "houseRentPeriod", "never");
-		string[SQLITE_DB] = getGlobalString(L, "sqliteDatabase", "data/offline.sqlite");
+		// A --database / session override is applied before this point.
+		if (string[SQLITE_DB].empty()) {
+			string[SQLITE_DB] = getGlobalString(L, "sqliteDatabase", "data/offline.sqlite");
+		}
 		string[MYSQL_HOST] = getEnv("MYSQL_HOST", getGlobalString(L, "mysqlHost", "127.0.0.1"));
 		string[MYSQL_USER] = getEnv("MYSQL_USER", getGlobalString(L, "mysqlUser", "forgottenserver"));
 		string[MYSQL_PASS] = getEnv("MYSQL_PASSWORD", getGlobalString(L, "mysqlPass", ""));
@@ -382,6 +385,27 @@ void ConfigManager::applyOfflineDefaults()
 	// OTBM maps to load even when their item-version header is older than the
 	// server's items.otb.
 	boolean[ALLOW_UNSUPPORTED_MAP_VERSIONS] = true;
+}
+
+std::string ConfigManager::itemsOtbPath()
+{
+	const std::string& configured = getString(ITEMS_OTB_FILE);
+	return configured.empty() ? std::string{"data/items/items.otb"} : configured;
+}
+
+std::string ConfigManager::itemsXmlPath()
+{
+	const std::string& configured = getString(ITEMS_XML_FILE);
+	return configured.empty() ? std::string{"data/items/items.xml"} : configured;
+}
+
+std::string ConfigManager::mapPath()
+{
+	const std::string& configured = getString(MAP_FILE);
+	if (!configured.empty()) {
+		return configured;
+	}
+	return "data/world/" + getString(MAP_NAME) + ".otbm";
 }
 
 bool ConfigManager::isOffline() { return getBoolean(OFFLINE_MODE); }
