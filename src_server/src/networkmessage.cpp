@@ -90,6 +90,8 @@ void NetworkMessage::addPosition(const Position& pos)
 void NetworkMessage::addItem(uint16_t id, uint8_t count)
 {
 	const ItemType& it = Item::items[id];
+	// Fields the 13.x protocol added; see Items::legacyClientEncoding.
+	const bool modern = !Item::items.legacyClientEncoding;
 
 	add<uint16_t>(it.clientId);
 
@@ -97,20 +99,25 @@ void NetworkMessage::addItem(uint16_t id, uint8_t count)
 		addByte(count);
 	} else if (it.isSplash() || it.isFluidContainer()) {
 		addByte(fluidMap[count & 7]);
+	} else if (!modern && it.showClientCharges) {
+		// A 7.80-8.54 DAT marks runes and wands chargeable (attribute 8), and
+		// such a client reads the charge count out of the count byte. The 13.x
+		// protocol moved it to its own field, which that client never reads.
+		addByte(static_cast<uint8_t>(std::min<uint32_t>(0xFF, it.charges)));
 	} else if (it.isContainer()) {
 		addByte(0x00); // assigned loot container icon
 		addByte(0x00); // quiver ammo count
-	} else if (it.classification > 0) {
+	} else if (modern && it.classification > 0) {
 		addByte(0x00); // item tier (0-10)
-	} else if (it.showClientCharges) {
+	} else if (modern && it.showClientCharges) {
 		add<uint32_t>(it.charges);
 		addByte(0x00); // boolean (is brand new)
-	} else if (it.showClientDuration) {
+	} else if (modern && it.showClientDuration) {
 		add<uint32_t>(it.decayTimeMin);
 		addByte(0x00); // boolean (is brand new)
 	}
 
-	if (it.isPodium()) {
+	if (modern && it.isPodium()) {
 		add<uint16_t>(0); // looktype
 		add<uint16_t>(0); // lookmount
 		addByte(2);       // direction
@@ -121,6 +128,8 @@ void NetworkMessage::addItem(uint16_t id, uint8_t count)
 void NetworkMessage::addItem(const Item* item)
 {
 	const ItemType& it = Item::items[item->getID()];
+	// Fields the 13.x protocol added; see Items::legacyClientEncoding.
+	const bool modern = !Item::items.legacyClientEncoding;
 
 	add<uint16_t>(it.clientId);
 
@@ -128,14 +137,17 @@ void NetworkMessage::addItem(const Item* item)
 		addByte(std::min<uint16_t>(0xFF, item->getItemCount()));
 	} else if (it.isSplash() || it.isFluidContainer()) {
 		addByte(fluidMap[item->getFluidType() & 7]);
-	} else if (it.classification > 0) {
+	} else if (!modern && it.showClientCharges) {
+		// See the other overload: pre-13.x clients read charges as the count.
+		addByte(static_cast<uint8_t>(std::min<uint32_t>(0xFF, item->getCharges())));
+	} else if (modern && it.classification > 0) {
 		addByte(0x00); // item tier (0-10)
 	}
 
-	if (it.showClientCharges) {
+	if (modern && it.showClientCharges) {
 		add<uint32_t>(item->getCharges());
 		addByte(0); // boolean (is brand new)
-	} else if (it.showClientDuration) {
+	} else if (modern && it.showClientDuration) {
 		add<uint32_t>(item->getDuration() / 1000);
 		addByte(0); // boolean (is brand new)
 	}
@@ -153,7 +165,7 @@ void NetworkMessage::addItem(const Item* item)
 	}
 
 	// display outfit on the podium
-	if (it.isPodium()) {
+	if (modern && it.isPodium()) {
 		const Podium* podium = item->getPodium();
 		const Outfit_t& outfit = podium->getOutfit();
 

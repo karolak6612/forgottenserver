@@ -394,6 +394,15 @@ bool Items::loadFromOtb(const std::string& file)
 		          << "; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
 	}
 
+	// A generic OTB (0xFFFFFFFF) makes no claim about its client version, so it
+	// is left alone; anything older than the appearance-based era cannot carry
+	// the 13.x per-item fields.
+	legacyClientEncoding = majorVersion != 0xFFFFFFFF && minorVersion < CLIENT_VERSION_1281;
+	if (legacyClientEncoding) {
+		std::cout << "[Items::loadFromOtb] items.otb is pre-13.x (client version " << minorVersion
+		          << "); omitting item tier, charges, duration and podium fields from the protocol." << std::endl;
+	}
+
 	for (auto& itemNode : root.children) {
 		PropStream stream;
 		if (!loader.getProps(itemNode, stream)) {

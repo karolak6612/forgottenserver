@@ -447,6 +447,19 @@ public:
 	uint32_t minorVersion = 0;
 	uint32_t buildNumber = 0;
 
+	/* True when items.otb predates the 13.x item format.
+	 *
+	 * A legacy OTB still sets flags like FLAG_CLIENTCHARGES, but with the old
+	 * meaning: the charge count rode in the existing count byte. The 13.x
+	 * protocol instead sends a separate 4+1 byte block, and a client rendering
+	 * legacy assets has no attribute that tells it to read one - so writing it
+	 * desynchronises the stream for the rest of the connection. The same goes
+	 * for item tiers and podiums, which legacy item data cannot describe.
+	 *
+	 * Set from the OTB's own client version, so the stock 13.10 datapack is
+	 * unaffected. See NetworkMessage::addItem. */
+	bool legacyClientEncoding = false;
+
 	bool loadFromXml();
 	void parseItemNode(const pugi::xml_node& itemNode, uint16_t id);
 
