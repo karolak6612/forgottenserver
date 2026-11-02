@@ -1167,4 +1167,5 @@ install(FILES
 install(DIRECTORY ${CMAKE_SOURCE_DIR}/data ${CMAKE_SOURCE_DIR}/modules ${CMAKE_SOURCE_DIR}/mods
         DESTINATION .
         PATTERN "*.log" EXCLUDE
-        PATTERN "*.otml" EXCLUDE)
+        ## Only the generated user config, never the .otml assets under data/.
+        PATTERN "config.otml" EXCLUDE)
