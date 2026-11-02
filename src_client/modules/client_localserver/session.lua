@@ -205,6 +205,66 @@ function LocalSession.path(id)
     return LocalSession.DIR .. '/' .. id .. '.json'
 end
 
+--[[ A filename-safe id that no stored session is using yet.
+
+  The id is the filename, so two sessions that slug the same would silently
+  overwrite each other - and the second one is usually a blank template, which
+  loses the first one's paths. Directory entries are checked rather than parsed
+  sessions, so a file that fails to load is still never clobbered.
+]]
+function LocalSession.uniqueId(name, keepId)
+    local slug = tostring(name or ''):lower():gsub('[^%w%-%._]+', '-'):gsub('^%-+', ''):gsub('%-+$', '')
+    if slug == '' then
+        slug = 'session'
+    end
+
+    ensureDir()
+
+    local taken = {}
+    for _, file in ipairs(g_resources.listDirectoryFiles(LocalSession.DIR) or {}) do
+        taken[file:lower()] = true
+    end
+
+    -- Editing an existing session keeps its own file available to it.
+    if keepId then
+        taken[(keepId .. '.json'):lower()] = nil
+    end
+
+    if not taken[(slug .. '.json'):lower()] then
+        return slug
+    end
+
+    local n = 2
+    while taken[(slug .. '-' .. n .. '.json'):lower()] do
+        n = n + 1
+    end
+    return slug .. '-' .. n
+end
+
+-- A display name no stored session is using, so the list stays readable when
+-- several sessions are created without renaming them.
+function LocalSession.uniqueName(base)
+    base = tostring(base or ''):gsub('^%s+', ''):gsub('%s+$', '')
+    if base == '' then
+        base = 'New session'
+    end
+
+    local taken = {}
+    for _, session in ipairs(LocalSession.list()) do
+        taken[tostring(session.name or ''):lower()] = true
+    end
+
+    if not taken[base:lower()] then
+        return base
+    end
+
+    local n = 2
+    while taken[(base .. ' ' .. n):lower()] do
+        n = n + 1
+    end
+    return base .. ' ' .. n
+end
+
 function LocalSession.list()
     ensureDir()
 

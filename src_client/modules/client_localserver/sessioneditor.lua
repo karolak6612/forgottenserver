@@ -245,9 +245,10 @@ function SessionEditor.collect()
     session.id = session.id or 'session'
 
     if isNew then
-        -- Derive a filename-safe id from the name the first time it is saved.
-        local slug = (session.name or 'session'):lower():gsub('[^%w%-%._]+', '-'):gsub('^%-+', ''):gsub('%-+$', '')
-        session.id = slug ~= '' and slug or 'session'
+        -- The id is the filename, so it has to be one no stored session holds:
+        -- sessions left at the default name would otherwise all be the same
+        -- file, and saving a new one would wipe the one before it.
+        session.id = LocalSession.uniqueId(session.name)
     end
 
     session.client = session.client or {}

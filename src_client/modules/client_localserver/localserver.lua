@@ -205,7 +205,9 @@ function LocalServer.ensureSomethingVisible()
 end
 
 function LocalServer.newSession()
-    SessionEditor.open(LocalSession.template(), true)
+    local session = LocalSession.template()
+    session.name = LocalSession.uniqueName(session.name)
+    SessionEditor.open(session, true)
 end
 
 function LocalServer.editSelected()
@@ -223,7 +225,7 @@ function LocalServer.duplicateSelected()
 
     local copy = table.copy(session)
     copy.id = (session.id or 'session') .. '-copy'
-    copy.name = (session.name or session.id) .. ' (copy)'
+    copy.name = LocalSession.uniqueName((session.name or session.id) .. ' (copy)')
     SessionEditor.open(copy, true)
 end
 
