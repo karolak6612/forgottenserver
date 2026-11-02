@@ -168,6 +168,33 @@ function LocalSession.template()
     }
 end
 
+--[[ Write a working session the first time the client runs.
+
+  A freshly deployed tree has no sessions, and a user should not have to type
+  paths to start the bundled server. Everything here is either a token or a
+  default, so the file stays valid wherever the tree is copied.
+]]
+function LocalSession.ensureDefault()
+    if #LocalSession.list() > 0 then
+        return nil
+    end
+
+    local session = LocalSession.template()
+    session.id = 'default'
+    session.name = 'Local server'
+    -- Relative to the client, so the tree can move between drives.
+    session.server.executable = '${CLIENT}/tfs_server/tfs.exe'
+
+    local ok, saveError = LocalSession.save(session)
+    if not ok then
+        g_logger.warning('[localserver] could not write the default session: ' .. tostring(saveError))
+        return nil
+    end
+
+    g_logger.info('[localserver] wrote the default session for ' .. session.server.executable)
+    return session
+end
+
 local function ensureDir()
     if not g_resources.directoryExists(LocalSession.DIR) then
         g_resources.makeDir(LocalSession.DIR)
@@ -266,14 +293,48 @@ function LocalSession.remove(id)
     return g_resources.deleteFile(LocalSession.path(id))
 end
 
+local function isAbsolute(text)
+    -- A Windows drive letter, a UNC path, or a POSIX root.
+    return text:match('^%a:[/\\]') ~= nil or text:match('^[/\\][/\\]') ~= nil or text:match('^/') ~= nil
+end
+
+--[[ Expand a session path.
+
+  Tokens keep a session free of drive letters, so a deployed tree can be
+  copied anywhere and still work:
+
+    ${CLIENT}/tfs_server/tfs.exe   the folder holding the client executable
+    ${SERVER}/data/world/x.otbm    the folder holding the server executable
+    ${SESSION}/assets              the session file's own folder
+
+  A bare relative path still resolves against the session file, which is what
+  an external editor writing a session next to its assets expects.
+]]
 function LocalSession.resolve(session, value)
     local text = trimmed(value)
     if not text then
         return nil
     end
 
-    -- Already absolute? A Windows drive letter, a UNC path, or a POSIX root.
-    if text:match('^%a:[/\\]') or text:match('^[/\\][/\\]') or text:match('^/') then
+    -- getWorkDir is the client's own root: in a deployed tree init.lua sits
+    -- beside the executable, so this resolves to the exe's folder.
+    text = text:gsub('%${CLIENT}', ((g_resources.getWorkDir() or ''):gsub('[/\\]$', '')))
+
+    -- ${SERVER} is the server executable's folder, so it has to be resolved
+    -- without recursing back into itself.
+    if text:find('%${SERVER}') then
+        local executable = session.server and session.server.executable
+        local resolved = executable and LocalSession.resolve({ __baseDir = session.__baseDir },
+            (executable:gsub('%${SERVER}', ''))) or nil
+        local serverDir = resolved and parentDir(resolved) or ''
+        text = text:gsub('%${SERVER}', (serverDir:gsub('[/\\]$', '')))
+    end
+
+    if text:find('%${SESSION}') then
+        text = text:gsub('%${SESSION}', ((session.__baseDir or ''):gsub('[/\\]$', '')))
+    end
+
+    if isAbsolute(text) then
         return text
     end
 

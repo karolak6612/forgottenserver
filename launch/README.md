@@ -54,9 +54,21 @@ into:
 
 ## Path resolution
 
-Relative paths resolve against **the session file's own directory**, so an
-editor can write a session next to the files it refers to and the whole folder
-stays movable. Absolute paths are used verbatim.
+| In a session | Resolves to |
+| --- | --- |
+| `${CLIENT}/tfs_server/tfs.exe` | the folder holding the client executable |
+| `${SERVER}/data/world/x.otbm` | the folder holding the server executable |
+| `${SESSION}/assets` | the session file's own folder |
+| `assets/Tibia.dat` | the session file's own folder |
+| `E:/clients/Tibia740/...` | used verbatim |
+
+A bare relative path resolves against the session file, so an editor can write
+a session next to the files it refers to and the whole folder stays movable.
+
+`${CLIENT}` is what makes a deployed tree portable: the client written by
+`tools/deploy.ps1` keeps its sessions beside its own executable, and its
+default session names the bundled server as `${CLIENT}/tfs_server/tfs.exe`, so
+no drive letter is ever stored and the tree can be copied anywhere.
 
 ## The two version axes
 

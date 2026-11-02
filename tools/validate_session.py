@@ -20,6 +20,12 @@ from pathlib import Path
 
 SCHEMA = "otlocal.session/1"
 
+ROOT = Path(__file__).resolve().parent.parent
+# ${CLIENT} points at the portable tree from tools/deploy.ps1 when it exists,
+# and at the source tree otherwise, so a session validates either way.
+DIST = ROOT / "bin"
+CLIENT_SOURCE = ROOT / "game_client"
+
 # Paths under "server" that must exist when named, and the flag each maps to.
 SERVER_FILES = {
     "executable": "--",
@@ -47,9 +53,23 @@ class Problems:
         self.warnings.append(message)
 
 
-def resolve(base: Path, value: str) -> Path:
-    """Session paths may be relative to the session file's own directory."""
-    path = Path(value)
+def client_anchor() -> Path:
+    return DIST if (DIST / "otclient.exe").is_file() else CLIENT_SOURCE
+
+
+def resolve(base: Path, value: str, server: Path | None = None) -> Path:
+    """Expand a session path.
+
+    ${CLIENT}, ${SERVER} and ${SESSION} keep a session free of drive letters, so
+    a deployed tree stays movable. A bare relative path resolves against the
+    session file, which is what an external editor writing one expects.
+    """
+    text = value.replace("${CLIENT}", client_anchor().as_posix())
+    text = text.replace("${SESSION}", base.as_posix())
+    if server is not None:
+        text = text.replace("${SERVER}", server.as_posix())
+
+    path = Path(text)
     if not path.is_absolute():
         path = base / path
     # Collapse ".." without requiring the file to exist yet.
@@ -184,6 +204,9 @@ def validate(path: Path, problems: Problems) -> dict:
 
     resolved_server: dict = {}
 
+    executable_path = resolve(base, server["executable"]) if server.get("executable") else None
+    server_anchor = executable_path.parent if executable_path else None
+
     manage = (session.get("launch") or {}).get("manageServer", True)
     if manage and not server.get("executable"):
         problems.error("server.executable is required when launch.manageServer is true")
@@ -191,13 +214,11 @@ def validate(path: Path, problems: Problems) -> dict:
     # The server resolves data/, config.lua and key.pem against its working
     # directory, which is not where a build leaves the executable.
     if manage and server.get("executable"):
-        work_dir = resolve(base, server["workDir"]) if server.get("workDir") else find_server_root(
-            resolve(base, server["executable"])
-        )
+        work_dir = resolve(base, server["workDir"], server_anchor) if server.get("workDir")             else find_server_root(executable_path)
         if work_dir is None:
             problems.error(
                 "could not find the server datapack (data/, config.lua) above"
-                f" {resolve(base, server['executable'])} - set server.workDir"
+                f" {executable_path} - set server.workDir"
             )
         elif not work_dir.is_dir():
             problems.error(f"server.workDir not found: {work_dir}")
@@ -208,7 +229,7 @@ def validate(path: Path, problems: Problems) -> dict:
         value = server.get(key)
         if not value:
             continue
-        candidate = resolve(base, value)
+        candidate = resolve(base, value, server_anchor)
         if not candidate.exists():
             problems.error(f"server.{key} not found: {candidate}")
         resolved_server[key] = str(candidate)

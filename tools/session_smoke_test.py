@@ -34,9 +34,14 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVER = ROOT / "game_server"
-CLIENT = ROOT / "game_client"
 SCHEMA = "otlocal.session/1"
+
+# Prefer the portable tree from tools/deploy.ps1 - that is what ships, so that
+# is what should be tested. Fall back to the source trees when it is absent.
+DIST = ROOT / "bin"
+DIST_SERVER = DIST / "tfs_server"
+SERVER = DIST_SERVER if (DIST_SERVER / "data").is_dir() else ROOT / "game_server"
+CLIENT = DIST if (DIST / "init.lua").is_file() else ROOT / "game_client"
 
 
 def free_port() -> int:
@@ -54,7 +59,8 @@ def tail(path: Path, lines: int = 60) -> str:
 
 def default_session(work: Path) -> Path:
     """A 7.40 session built from the checked-in test client folder."""
-    assets = CLIENT / "test_clients" / "Tibia740"
+    # Local test assets are never deployed, so they come from the source tree.
+    assets = ROOT / "game_client" / "test_clients" / "Tibia740"
     missing = [
         str(path)
         for path in (assets / "Tibia.dat", assets / "Tibia.spr", assets / "items.otb", assets / "Tibia74.otbm")
@@ -66,11 +72,12 @@ def default_session(work: Path) -> Path:
             + "\n  ".join(missing)
         )
 
-    executable = SERVER / "bin" / "tfs.exe"
-    if not executable.is_file():
-        executable = SERVER / "bin" / "tfs"
-    if not executable.is_file():
-        raise SystemExit(f"server executable not found under {SERVER / 'bin'}; build the offline preset first")
+    executable = next((candidate for candidate in (
+        SERVER / "tfs.exe", SERVER / "tfs",
+        SERVER / "bin" / "tfs.exe", SERVER / "bin" / "tfs",
+    ) if candidate.is_file()), None)
+    if executable is None:
+        raise SystemExit(f"server executable not found under {SERVER}; run tools/deploy.ps1 first")
 
     session = {
         "schema": SCHEMA,
@@ -166,9 +173,12 @@ def require_loopback_only(ports: list[int]) -> None:
 
 
 def run_client(session_path: Path, work: Path, timeout: float) -> dict:
-    client = CLIENT / "bin" / ("otclient.exe" if os.name == "nt" else "otclient")
-    if not client.is_file():
-        raise SystemExit(f"client executable not found: {client}")
+    client = next((candidate for candidate in (
+        CLIENT / ("otclient.exe" if os.name == "nt" else "otclient"),
+        CLIENT / "bin" / ("otclient.exe" if os.name == "nt" else "otclient"),
+    ) if candidate.is_file()), None)
+    if client is None:
+        raise SystemExit(f"client executable not found under {CLIENT}; run tools/deploy.ps1 first")
 
     result = work / "client-result.json"
     log = work / "client.log"

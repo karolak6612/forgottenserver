@@ -137,6 +137,10 @@ function LocalServer.init()
     -- from the Local Server button or a --session launch.
     window:hide()
 
+    -- A freshly deployed tree starts with no sessions; give it a working one
+    -- pointing at the bundled server.
+    LocalSession.ensureDefault()
+
     LocalServer.applyStartupSession()
 end
 

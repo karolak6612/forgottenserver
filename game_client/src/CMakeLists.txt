@@ -1130,11 +1130,41 @@ if (TOGGLE_BIN_FOLDER)
           RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
   )
 else()
-  # Not the source root: that buries the executable and ~25 DLLs among
-  # init.lua, modules/ and src/. bin/ is ignored by Git, and the work dir is
-  # still found because discoverWorkDir() searches "<exe dir>/../".
+  # Never the source root: that buries the executable and its DLLs among
+  # init.lua, modules/ and src/. The runnable, portable tree is produced by
+  # `cmake --install` (see tools/deploy.ps1), not by the build.
   set_target_properties(${PROJECT_NAME}
           PROPERTIES
-          RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/bin"
+          RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
   )
 endif()
+
+# *****************************************************************************
+# Install: the portable runtime tree
+# *****************************************************************************
+
+## `cmake --install <build> --prefix <dir>` produces a self-contained client:
+## the executable next to the files it loads at runtime, and no source. The
+## work dir is found because discoverWorkDir() checks the executable's own
+## directory, so init.lua sits beside otclient.exe.
+install(TARGETS ${PROJECT_NAME} RUNTIME DESTINATION .)
+
+## Only present for a shared build; a static one installs nothing here.
+install(DIRECTORY "$<TARGET_FILE_DIR:${PROJECT_NAME}>/" DESTINATION .
+        FILES_MATCHING PATTERN "*.dll")
+
+install(FILES
+        ${CMAKE_SOURCE_DIR}/init.lua
+        ${CMAKE_SOURCE_DIR}/otclientrc.lua
+        ${CMAKE_SOURCE_DIR}/otclient_autologin.lua
+        ${CMAKE_SOURCE_DIR}/meta.lua
+        ${CMAKE_SOURCE_DIR}/config.ini
+        ${CMAKE_SOURCE_DIR}/cacert.pem
+        DESTINATION .)
+
+## data/ carries the versioned client assets, so it is copied whole - that is
+## what makes the tree portable. Local databases and logs are left behind.
+install(DIRECTORY ${CMAKE_SOURCE_DIR}/data ${CMAKE_SOURCE_DIR}/modules ${CMAKE_SOURCE_DIR}/mods
+        DESTINATION .
+        PATTERN "*.log" EXCLUDE
+        PATTERN "*.otml" EXCLUDE)

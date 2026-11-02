@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/karolak6612/forgottenserver/launch/session.schema.json",
   "title": "Local launch session",
-  "description": "One offline test session: which client assets to render with, and which files the server should start from. Written by the OTClient session menu or by an external editor such as Remere's Map Editor Redux, and consumed by both otclient and tfs.",
+  "description": "One offline test session: which client assets to render with, and which files the server should start from. Written by the OTClient session menu or by an external editor such as Remere's Map Editor Redux, and consumed by both otclient and tfs. Paths may use the tokens ${CLIENT} (the folder holding the client executable), ${SERVER} (the folder holding the server executable) and ${SESSION} (the session file's own folder); a bare relative path resolves against the session file. Tokens keep a session free of drive letters so a deployed tree stays portable.",
   "type": "object",
   "required": ["schema"],
   "additionalProperties": false,

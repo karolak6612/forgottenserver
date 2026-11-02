@@ -20,11 +20,10 @@
 x64/
 build/
 build-*/
-# Built executables and the DLLs deployed beside them; source trees hold no
-# build output of their own.
+# The portable runtime tree, produced by tools/deploy.ps1. Everything in it is
+# a copy of something that is either built or tracked elsewhere.
 [Bb]in/
-/game_server/bin/
-/game_client/bin/
+/bin/
 [Oo]bj/
 cmake-build-*/
 vcpkg_installed/

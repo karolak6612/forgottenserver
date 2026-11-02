@@ -35,6 +35,8 @@
 #ifdef FRAMEWORK_EDITOR
 #include "tools/datdump.h"
 #endif
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <ctime>
 
@@ -63,6 +65,24 @@ bool shouldShowHelp(const std::vector<std::string>& args)
             return true;
     }
     return false;
+}
+
+// A portable tree keeps its state next to the executable, which only works
+// where that directory is actually writable.
+bool isWritableDir(const std::string& path)
+{
+    if (path.empty())
+        return false;
+
+    std::error_code ec;
+    const auto probe = std::filesystem::path(path) / ".otclient-write-test";
+    {
+        std::ofstream out(probe);
+        if (!out.is_open())
+            return false;
+    }
+    std::filesystem::remove(probe, ec);
+    return true;
 }
 
 std::string parseUserDir(const std::vector<std::string>& args)
@@ -143,6 +163,12 @@ int main(const int argc, const char* argv[])
     // resolves the write dir via setupUserWriteDir. see #1540
     if (const auto userDir = parseUserDir(args); !userDir.empty()) {
         g_resources.setUserDirOverride(userDir);
+    } else if (isWritableDir(g_resources.getBaseDir())) {
+        // Portable by default: settings, sessions and logs live beside the
+        // executable, so the whole directory can be copied to another machine
+        // or drive and keep working. A read-only location (an install under
+        // Program Files, say) falls back to the per-user directory.
+        g_resources.setUserDirOverride(g_resources.getBaseDir());
     }
 
 #if ENABLE_ENCRYPTION == 1 && ENABLE_ENCRYPTION_BUILDER == 1

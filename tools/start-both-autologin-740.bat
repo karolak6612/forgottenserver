@@ -1,21 +1,26 @@
 @echo off
-cd /d "%~dp0"
 echo ========================================================
-echo Launching Server and Auto-logging in with OTClient...
+echo Launching the portable server and auto-logging in...
 echo ========================================================
 echo.
-echo 1. Launching server in a new console window...
-start "The Forgotten Server (7.40)" cmd /k "cd /d ""%~dp0game_server"" && bin\tfs.exe --offline --config=config-legacy-740.lua"
+if not exist "%~dp0..\bin\otclient.exe" (
+    echo The portable tree is not built yet. Run tools\deploy.ps1 first.
+    pause
+    exit /b 1
+)
 
-echo 2. Waiting 3 seconds for server to initialize...
+echo 1. Launching the server in a new console window...
+start "The Forgotten Server" cmd /k "cd /d "%~dp0..\bin\tfs_server" && tfs.exe --offline"
+
+echo 2. Waiting 3 seconds for the server to initialise...
 ping -n 4 127.0.0.1 >nul
 
 echo 3. Launching OTClient with --autologin...
-cd /d "%~dp0game_client"
-start "" bin\otclient.exe --autologin --asset-version=740
+cd /d "%~dp0..\bin"
+start "" otclient.exe --autologin --asset-version=740
 
 echo.
 echo ========================================================
-echo Done! In-game character should load automatically.
+echo Done. The character should load automatically.
 echo ========================================================
 ping -n 3 127.0.0.1 >nul
