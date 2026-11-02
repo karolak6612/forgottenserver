@@ -214,6 +214,7 @@ EnterGameWindow
     margin-top: 6
 
   QtButton
+    id: btnLogin
     !text: tr('Login')
     anchors.right: parent.right
     anchors.top: prev.bottom
@@ -222,17 +223,26 @@ EnterGameWindow
     @onClick: EnterGame.doLogin()
 
   QtButton
+    id: btnLocalServer
+    !text: tr('Local Server')
+    !tooltip: tr('Start a local test session: client assets plus the files the server loads')
+    anchors.left: parent.left
+    anchors.verticalCenter: btnLogin.verticalCenter
+    size: 95 20
+    @onClick: EnterGame.showLocalServer()
+
+  QtButton
     id: btnCreateNewAccount
     !text: tr('Create New Account')
     anchors.left: parent.left
-    anchors.top: prev.bottom
+    anchors.top: btnLogin.bottom
     margin-top: -17
     size: 109 20
     @onClick: |
       self:disable()
       createWidgetAccount()
 
-    @onSetup: | 
+    @onSetup: |
       if Services and Servers_init and table.size(Servers_init) == 1 and Services.createAccount then
         self:setVisible(true)
       else

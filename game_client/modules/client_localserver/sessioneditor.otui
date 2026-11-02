@@ -1,0 +1,311 @@
+SectionLabel < Label
+  margin-top: 8
+  text-auto-resize: true
+  color: #c0c0c0
+
+FieldLabel < Label
+  width: 92
+  text-align: left
+  opacity: 0.85
+
+PathRow < Panel
+  height: 22
+
+  FieldLabel
+    id: label
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+
+  Button
+    id: browse
+    !text: tr('Browse...')
+    width: 70
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+
+  Label
+    id: state
+    width: 14
+    text-align: center
+    anchors.right: browse.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 4
+
+  TextEdit
+    id: value
+    anchors.left: label.right
+    anchors.right: state.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    margin-right: 2
+    placeholder-color: #707070
+
+MainWindow
+  id: sessionEditorWindow
+  !text: tr('Session')
+  size: 640 540
+  visible: false
+  @onEscape: SessionEditor.hide()
+
+  Panel
+    id: fields
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: problems.top
+    margin-bottom: 6
+    layout:
+      type: verticalBox
+      spacing: 2
+
+    Panel
+      id: nameRow
+      height: 22
+
+      FieldLabel
+        id: nameLabel
+        !text: tr('Name')
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+
+      TextEdit
+        id: name
+        anchors.left: nameLabel.right
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+
+    SectionLabel
+      !text: tr('Client')
+
+    PathRow
+      id: clientDir
+    PathRow
+      id: clientDat
+    PathRow
+      id: clientSpr
+
+    Panel
+      id: versionRow
+      height: 22
+
+      FieldLabel
+        id: versionLabel
+        !text: tr('Asset version')
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+
+      ComboBox
+        id: assetVersion
+        width: 110
+        anchors.left: versionLabel.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+        menu-scroll: true
+        menu-height: 125
+
+      Label
+        id: versionHint
+        !text: tr('selects the DAT layout; the server always speaks 13.10')
+        anchors.left: assetVersion.right
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 8
+        opacity: 0.7
+
+    SectionLabel
+      !text: tr('Server')
+
+    Label
+      id: serverHint
+      !text: tr('Leave items.otb, items.xml, the map or the database empty to use the server\'s own files.')
+      height: 14
+      opacity: 0.7
+      text-auto-resize: false
+
+    PathRow
+      id: serverExecutable
+    PathRow
+      id: serverItemsOtb
+    PathRow
+      id: serverItemsXml
+    PathRow
+      id: serverMap
+    PathRow
+      id: serverDatabase
+
+    Panel
+      id: portsRow
+      height: 22
+
+      FieldLabel
+        id: portsLabel
+        !text: tr('Ports')
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+
+      Label
+        id: gameLabel
+        !text: tr('game')
+        anchors.left: portsLabel.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+        opacity: 0.8
+        text-auto-resize: true
+
+      TextEdit
+        id: portGame
+        width: 52
+        anchors.left: gameLabel.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+
+      Label
+        id: statusLabel
+        !text: tr('status')
+        anchors.left: portGame.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 10
+        opacity: 0.8
+        text-auto-resize: true
+
+      TextEdit
+        id: portStatus
+        width: 52
+        anchors.left: statusLabel.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+
+      Label
+        id: httpLabel
+        !text: tr('http')
+        anchors.left: portStatus.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 10
+        opacity: 0.8
+        text-auto-resize: true
+
+      TextEdit
+        id: portHttp
+        width: 52
+        anchors.left: httpLabel.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+
+    SectionLabel
+      !text: tr('Login')
+
+    Panel
+      id: accountRow
+      height: 22
+
+      FieldLabel
+        id: accountLabel
+        !text: tr('Account')
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+
+      TextEdit
+        id: accountName
+        width: 100
+        anchors.left: accountLabel.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+
+      Label
+        id: passwordLabel
+        !text: tr('Password')
+        anchors.left: accountName.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 10
+        opacity: 0.8
+        text-auto-resize: true
+
+      TextEdit
+        id: accountPassword
+        width: 100
+        anchors.left: passwordLabel.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+
+      Label
+        id: characterLabel
+        !text: tr('Character')
+        anchors.left: accountPassword.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 10
+        opacity: 0.8
+        text-auto-resize: true
+
+      TextEdit
+        id: accountCharacter
+        anchors.left: characterLabel.right
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        margin-left: 4
+
+    QtCheckBox
+      id: manageServer
+      !text: tr('Start and stop the server with the client')
+      !tooltip: tr('Uncheck when an editor or another tool already started the server.')
+      height: 18
+      checked: true
+
+    QtCheckBox
+      id: autoLogin
+      !text: tr('Log in automatically once the server is ready')
+      height: 18
+      checked: true
+
+  TextList
+    id: problems
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: buttonSave.top
+    height: 70
+    margin-bottom: 6
+    padding: 2
+    focusable: false
+    vertical-scrollbar: problemsScrollBar
+
+  VerticalScrollBar
+    id: problemsScrollBar
+    anchors.top: problems.top
+    anchors.bottom: problems.bottom
+    anchors.right: problems.right
+    step: 14
+    pixels-scroll: true
+
+  Button
+    id: buttonCheck
+    !text: tr('Check')
+    width: 60
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    @onClick: SessionEditor.check()
+
+  Button
+    id: buttonSave
+    !text: tr('Save')
+    width: 60
+    anchors.right: buttonSaveLaunch.left
+    anchors.bottom: parent.bottom
+    margin-right: 6
+    @onClick: SessionEditor.save()
+
+  Button
+    id: buttonSaveLaunch
+    !text: tr('Save && Launch')
+    width: 110
+    anchors.right: buttonCancel.left
+    anchors.bottom: parent.bottom
+    margin-right: 6
+    @onClick: SessionEditor.saveAndLaunch()
+
+  Button
+    id: buttonCancel
+    !text: tr('Cancel')
+    width: 60
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    @onClick: SessionEditor.hide()

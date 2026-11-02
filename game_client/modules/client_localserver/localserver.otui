@@ -1,0 +1,131 @@
+SessionListRow < UILabel
+  background-color: alpha
+  text-offset: 4 0
+  focusable: true
+  height: 18
+  phantom: false
+
+  $focus:
+    background-color: #00000055
+    color: #ffffff
+
+SessionCheck < Label
+  font: verdana-11px-rounded
+  height: 15
+  text-auto-resize: true
+
+MainWindow
+  id: localServerWindow
+  !text: tr('Local Test Sessions')
+  size: 620 400
+  visible: false
+  @onEscape: LocalServer.hide()
+
+  Label
+    id: introLabel
+    !text: tr('Each session names the client assets to render with and the files the server starts from.')
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-wrap: true
+    text-auto-resize: true
+    opacity: 0.8
+
+  TextList
+    id: sessions
+    anchors.top: introLabel.bottom
+    anchors.left: parent.left
+    anchors.bottom: buttonNew.top
+    width: 220
+    margin-top: 8
+    margin-bottom: 8
+    padding: 1
+    focusable: false
+    vertical-scrollbar: sessionsScrollBar
+
+  VerticalScrollBar
+    id: sessionsScrollBar
+    anchors.top: sessions.top
+    anchors.bottom: sessions.bottom
+    anchors.right: sessions.right
+    step: 14
+    pixels-scroll: true
+
+  Label
+    id: detailName
+    !text: tr('No session selected')
+    anchors.top: sessions.top
+    anchors.left: sessions.right
+    anchors.right: parent.right
+    margin-left: 12
+    text-auto-resize: true
+
+  HorizontalSeparator
+    id: detailSeparator
+    anchors.top: detailName.bottom
+    anchors.left: detailName.left
+    anchors.right: parent.right
+    margin-top: 4
+
+  Panel
+    id: details
+    anchors.top: detailSeparator.bottom
+    anchors.left: detailName.left
+    anchors.right: parent.right
+    anchors.bottom: sessions.bottom
+    margin-top: 6
+    layout:
+      type: verticalBox
+      spacing: 2
+
+  Button
+    id: buttonNew
+    !text: tr('New')
+    width: 50
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    @onClick: LocalServer.newSession()
+
+  Button
+    id: buttonEdit
+    !text: tr('Edit')
+    width: 50
+    anchors.left: buttonNew.right
+    anchors.bottom: parent.bottom
+    margin-left: 4
+    @onClick: LocalServer.editSelected()
+
+  Button
+    id: buttonDuplicate
+    !text: tr('Copy')
+    width: 50
+    anchors.left: buttonEdit.right
+    anchors.bottom: parent.bottom
+    margin-left: 4
+    @onClick: LocalServer.duplicateSelected()
+
+  Button
+    id: buttonDelete
+    !text: tr('Delete')
+    width: 55
+    anchors.left: buttonDuplicate.right
+    anchors.bottom: parent.bottom
+    margin-left: 4
+    @onClick: LocalServer.deleteSelected()
+
+  Button
+    id: buttonLaunch
+    !text: tr('Launch && Login')
+    width: 110
+    anchors.right: buttonClose.left
+    anchors.bottom: parent.bottom
+    margin-right: 6
+    @onClick: LocalServer.launchSelected()
+
+  Button
+    id: buttonClose
+    !text: tr('Close')
+    width: 60
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    @onClick: LocalServer.hide()

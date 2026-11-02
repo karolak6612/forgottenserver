@@ -110,6 +110,16 @@ local function onCharacterList(protocol, characters, account, otui)
     CharacterList.create(characters, account, otui)
     CharacterList.show()
 
+    -- A session launch picks its character and enters the world by itself.
+    if LocalLauncher and LocalLauncher.pendingLogin then
+        addEvent(function()
+            LocalLauncher.pendingLogin = nil
+            -- No character named: the focused first entry is used.
+            LocalLauncher.selectCharacter()
+            CharacterList.doLogin()
+        end)
+    end
+
     if motdEnabled then
         local lastMotdNumber = g_settings.getNumber('motd')
         if G.motdNumber and G.motdNumber ~= lastMotdNumber then
@@ -321,6 +331,22 @@ function EnterGame.showServerList()
 
     if ServerList then
         ServerList.show()
+    end
+end
+
+function EnterGame.showLocalServer()
+    local module = g_modules.getModule('client_localserver')
+    if module and not module:isLoaded() then
+        module:load()
+    end
+
+    if LocalServer then
+        -- The login window stays up behind the session list, the same way the
+        -- server list behaves. Closing the list then always leaves something on
+        -- screen to go back to.
+        LocalServer.show()
+    else
+        displayErrorBox(tr('Local Server'), tr('The client_localserver module is not available.'))
     end
 end
 
@@ -574,6 +600,26 @@ end
 
 function EnterGame.setPassword(password)
     enterGame:getChildById('accountPasswordTextEdit'):setText(safeDecrypt(password or ''))
+end
+
+-- Set host, port and protocol unconditionally. setDefaultServer only applies
+-- when the host differs and clears the account fields, which is not what a
+-- session launch wants.
+function EnterGame.setServer(host, port, protocol)
+    enterGame:getChildById('serverHostTextEdit'):setText(host)
+    enterGame:getChildById('serverPortTextEdit'):setText(port)
+
+    -- Session assets live outside /data/things, so the protocol may not be in
+    -- the list the installed packs produced. Options are compared by identity,
+    -- so try both the number and the string form before adding one.
+    if clientBox:isOption(protocol) then
+        clientBox:setCurrentOption(protocol)
+    elseif clientBox:isOption(tostring(protocol)) then
+        clientBox:setCurrentOption(tostring(protocol))
+    else
+        clientBox:addOption(protocol)
+        clientBox:setCurrentOption(protocol)
+    end
 end
 
 function EnterGame.setHttpLogin(httpLogin)

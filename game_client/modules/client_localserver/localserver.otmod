@@ -1,0 +1,28 @@
+Module
+  name: client_localserver
+  description: Stores local test sessions and launches the server for them
+  author: forgottenserver
+  website: https://github.com/karolak6612/forgottenserver
+
+  # Not sandboxed: client_entergame reaches LocalServer and LocalLauncher
+  # directly. Autoloaded after every other module, so --session= is honoured on
+  # a headless launch without pulling client_entergame in before the UI styles
+  # it needs have been registered.
+  autoload: true
+  autoload-priority: 1000
+
+  dependencies:
+    - client_entergame
+    - game_things
+
+  @onLoad: |
+    dofile 'session'
+    dofile 'launcher'
+    dofile 'localserver'
+    dofile 'sessioneditor'
+    LocalServer.init()
+    SessionEditor.init()
+
+  @onUnload: |
+    SessionEditor.terminate()
+    LocalServer.terminate()
