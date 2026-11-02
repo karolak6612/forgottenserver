@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Run session_editor_test.lua against the client's own Lua modules.
+"""Run session_crud_test.lua against the client's own Lua modules.
 
-The launcher's session store and editor are Lua, so they are testable without
-building or starting the client: session_editor_test.lua stubs the widget tree
-and the virtual filesystem and drives the real modules. This only locates a
-luajit (the one vcpkg already built for the client) and reports the result.
+The launcher's session store, list and editor are Lua, so every CRUD operation
+is testable without building or starting the client: session_crud_test.lua stubs
+the widget tree and the virtual filesystem and drives the real modules. This only
+locates a luajit (the one vcpkg already built for the client) and reports it.
 """
 from __future__ import annotations
 
@@ -32,10 +32,10 @@ def main() -> int:
 
     result = subprocess.run([str(luajit), str(SCRIPT), MODULES.as_posix()])
     if result.returncode != 0:
-        print("session editor test failed", file=sys.stderr)
+        print("session crud test failed", file=sys.stderr)
         return result.returncode
 
-    print("session editor test passed")
+    print("session crud test passed")
     return 0
 
 
