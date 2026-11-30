@@ -160,7 +160,9 @@ function LocalLauncher.start(session, callbacks)
     end
 
     local readyPath = resolved.server.readyFile or readyFilePath(session)
-    local token = newToken()
+    -- A server someone else started echoes that launcher's token, which the
+    -- session carries; only a server started here gets a fresh one.
+    local token = resolved.server.manageServer and newToken() or resolved.server.readyToken
 
     state = {
         session = session,

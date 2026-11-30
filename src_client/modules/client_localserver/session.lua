@@ -591,11 +591,16 @@ function LocalSession.validate(session)
         extraArgs = server.extraArgs or {},
         manageServer = manageServer,
         readyFile = LocalSession.resolve(session, launch.readyFile),
+        readyToken = trimmed(launch.readyToken),
         readyTimeoutMs = tonumber(launch.readyTimeoutMs or 180000) or 180000,
     }
 
     if not manageServer and not result.server.readyFile then
         fail('an externally started server needs launch.readyFile')
+    end
+    -- The ready record is only trusted when it echoes the token its launcher chose.
+    if not manageServer and not result.server.readyToken then
+        fail('an externally started server needs launch.readyToken')
     end
 
     result.ok = #result.errors == 0

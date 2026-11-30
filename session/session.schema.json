@@ -95,6 +95,7 @@
         },
         "autoLogin": { "type": "boolean", "default": true },
         "readyFile": { "type": ["string", "null"], "description": "Where the server writes its ready record. Generated per launch when omitted; required when manageServer is false." },
+        "readyToken": { "type": ["string", "null"], "description": "The --ready-token the launcher gave the server it started. Required when manageServer is false: the client trusts only a ready record that echoes it." },
         "readyTimeoutMs": { "type": "integer", "minimum": 1000, "default": 180000 }
       }
     }

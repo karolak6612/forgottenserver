@@ -216,10 +216,184 @@ bool IOMap::parseMapDataAttributes(OTB::Loader& loader, const OTB::Node& mapNode
 	return true;
 }
 
-bool IOMap::parseTileArea(OTB::Loader& loader, const OTB::Node& tileAreaNode, Map& map)
+namespace {
+
+void releaseUniqueIds(Item* item)
+{
+	item->onRemoved();
+	if (Container* container = item->getContainer()) {
+		for (Item* child : container->getItemList()) {
+			releaseUniqueIds(child);
+		}
+	}
+}
+
+} // namespace
+
+void ParsedItemDeleter::operator()(Item* item) const
+{
+	releaseUniqueIds(item);
+	delete item;
+}
+
+bool IOMap::readTile(OTB::Loader& loader, const OTB::Node& tileNode, uint16_t baseX, uint16_t baseY, uint16_t z,
+                     OTBM_ParsedTile& parsed)
 {
 	const bool allowUnsupportedMapVersions = ConfigManager::getBoolean(ConfigManager::ALLOW_UNSUPPORTED_MAP_VERSIONS);
 
+	// The caller may reuse one parsed tile for a whole area.
+	parsed.isHouseTile = false;
+	parsed.houseId = 0;
+	parsed.flags = TILESTATE_NONE;
+	parsed.items.clear();
+
+	if (tileNode.type != OTBM_TILE && tileNode.type != OTBM_HOUSETILE) {
+		setLastErrorString("Unknown tile node.");
+		return false;
+	}
+
+	PropStream propStream;
+	if (!loader.getProps(tileNode, propStream)) {
+		setLastErrorString("Could not read node data.");
+		return false;
+	}
+
+	OTBM_Tile_coords tile_coord;
+	if (!propStream.read(tile_coord)) {
+		setLastErrorString("Could not read tile position.");
+		return false;
+	}
+
+	const uint16_t x = baseX + tile_coord.x;
+	const uint16_t y = baseY + tile_coord.y;
+	parsed.x = x;
+	parsed.y = y;
+	parsed.z = static_cast<uint8_t>(z);
+
+	if (tileNode.type == OTBM_HOUSETILE) {
+		if (!propStream.read<uint32_t>(parsed.houseId)) {
+			setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Could not read house id.", x, y, z));
+			return false;
+		}
+		parsed.isHouseTile = true;
+	}
+
+	// Items in file order; moveable items cannot be part of a house tile.
+	auto keepItem = [&parsed, x, y, z](Item* item) {
+		if (parsed.isHouseTile && item->isMoveable()) {
+			std::cout << "[Warning - IOMap::loadMap] Moveable item with ID: " << item->getID()
+			          << ", in house: " << parsed.houseId << ", at position [x: " << x << ", y: " << y
+			          << ", z: " << z << "]." << std::endl;
+			ParsedItemDeleter{}(item);
+			return;
+		}
+
+		if (item->getItemCount() == 0) {
+			item->setItemCount(1);
+		}
+		parsed.items.emplace_back(item);
+	};
+
+	uint8_t attribute;
+	// read tile attributes
+	while (propStream.read<uint8_t>(attribute)) {
+		switch (attribute) {
+			case OTBM_ATTR_TILE_FLAGS: {
+				uint32_t flags;
+				if (!propStream.read<uint32_t>(flags)) {
+					setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to read tile flags.", x, y, z));
+					return false;
+				}
+
+				if ((flags & OTBM_TILEFLAG_PROTECTIONZONE) != 0) {
+					parsed.flags |= TILESTATE_PROTECTIONZONE;
+				} else if ((flags & OTBM_TILEFLAG_NOPVPZONE) != 0) {
+					parsed.flags |= TILESTATE_NOPVPZONE;
+				} else if ((flags & OTBM_TILEFLAG_PVPZONE) != 0) {
+					parsed.flags |= TILESTATE_PVPZONE;
+				}
+
+				if ((flags & OTBM_TILEFLAG_NOLOGOUT) != 0) {
+					parsed.flags |= TILESTATE_NOLOGOUT;
+				}
+				break;
+			}
+
+			case OTBM_ATTR_ITEM: {
+				uint16_t itemId = 0;
+				Item* item = Item::CreateItem(propStream, &itemId);
+				if (!item) {
+					if (!allowUnsupportedMapVersions) {
+						setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
+						return false;
+					}
+					std::cout << "[Warning - IOMap::loadMap] Skipping unsupported item ID " << itemId
+					          << " at [x: " << x << ", y: " << y << ", z: " << z
+					          << "]; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
+					// The rest of this v1 tile's inline attributes belong to the
+					// skipped item and cannot be interpreted safely.
+					propStream.skip(propStream.size());
+					break;
+				}
+
+				keepItem(item);
+				break;
+			}
+
+			default:
+				setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Unknown tile attribute.", x, y, z));
+				return false;
+		}
+	}
+
+	for (auto& itemNode : tileNode.children) {
+		if (itemNode.type != OTBM_ITEM) {
+			setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Unknown node type.", x, y, z));
+			return false;
+		}
+
+		PropStream stream;
+		if (!loader.getProps(itemNode, stream)) {
+			setLastErrorString("Invalid item node.");
+			return false;
+		}
+
+		uint16_t itemId = 0;
+		Item* item = Item::CreateItem(stream, &itemId);
+		if (!item) {
+			if (!allowUnsupportedMapVersions) {
+				setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
+				return false;
+			}
+			std::cout << "[Warning - IOMap::loadMap] Skipping unsupported item ID " << itemId << " at [x: " << x
+			          << ", y: " << y << ", z: " << z
+			          << "]; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
+			continue;
+		}
+
+		if (!item->unserializeItemNode(loader, itemNode, stream)) {
+			if (!allowUnsupportedMapVersions) {
+				setLastErrorString(
+				    fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to load item {:d}.", x, y, z, item->getID()));
+				ParsedItemDeleter{}(item);
+				return false;
+			}
+			std::cout << "[Warning - IOMap::loadMap] Skipping item ID " << item->getID() << " at [x: " << x
+			          << ", y: " << y << ", z: " << z
+			          << "]; item attributes could not be parsed and allowUnsupportedMapVersions is enabled."
+			          << std::endl;
+			ParsedItemDeleter{}(item);
+			continue;
+		}
+
+		keepItem(item);
+	}
+
+	return true;
+}
+
+bool IOMap::parseTileArea(OTB::Loader& loader, const OTB::Node& tileAreaNode, Map& map)
+{
 	PropStream propStream;
 	if (!loader.getProps(tileAreaNode, propStream)) {
 		setLastErrorString("Invalid map node.");
@@ -232,193 +406,48 @@ bool IOMap::parseTileArea(OTB::Loader& loader, const OTB::Node& tileAreaNode, Ma
 		return false;
 	}
 
-	uint16_t base_x = area_coord.x;
-	uint16_t base_y = area_coord.y;
-	uint16_t z = area_coord.z;
-
+	// One buffer for the whole area: a large map has millions of tiles.
+	OTBM_ParsedTile parsed;
 	for (auto& tileNode : tileAreaNode.children) {
-		if (tileNode.type != OTBM_TILE && tileNode.type != OTBM_HOUSETILE) {
-			setLastErrorString("Unknown tile node.");
+		if (!readTile(loader, tileNode, area_coord.x, area_coord.y, area_coord.z, parsed)) {
 			return false;
 		}
 
-		if (!loader.getProps(tileNode, propStream)) {
-			setLastErrorString("Could not read node data.");
-			return false;
-		}
+		const uint16_t x = parsed.x;
+		const uint16_t y = parsed.y;
+		const uint8_t z = parsed.z;
 
-		OTBM_Tile_coords tile_coord;
-		if (!propStream.read(tile_coord)) {
-			setLastErrorString("Could not read tile position.");
-			return false;
-		}
-
-		uint16_t x = base_x + tile_coord.x;
-		uint16_t y = base_y + tile_coord.y;
-
-		bool isHouseTile = false;
-		House* house = nullptr;
 		Tile* tile = nullptr;
 		Item* ground_item = nullptr;
-		uint32_t tileflags = TILESTATE_NONE;
 
-		if (tileNode.type == OTBM_HOUSETILE) {
-			uint32_t houseId;
-			if (!propStream.read<uint32_t>(houseId)) {
-				setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Could not read house id.", x, y, z));
-				return false;
-			}
-
-			house = map.houses.addHouse(houseId);
+		if (parsed.isHouseTile) {
+			House* house = map.houses.addHouse(parsed.houseId);
 			if (!house) {
 				setLastErrorString(
-				    fmt::format("[x:{:d}, y:{:d}, z:{:d}] Could not create house id: {:d}", x, y, z, houseId));
+				    fmt::format("[x:{:d}, y:{:d}, z:{:d}] Could not create house id: {:d}", x, y, z, parsed.houseId));
 				return false;
 			}
 
 			tile = new HouseTile(x, y, z, house);
 			house->addTile(static_cast<HouseTile*>(tile));
-			isHouseTile = true;
 		}
 
-		uint8_t attribute;
-		// read tile attributes
-		while (propStream.read<uint8_t>(attribute)) {
-			switch (attribute) {
-				case OTBM_ATTR_TILE_FLAGS: {
-					uint32_t flags;
-					if (!propStream.read<uint32_t>(flags)) {
-						setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to read tile flags.", x, y, z));
-						return false;
-					}
-
-					if ((flags & OTBM_TILEFLAG_PROTECTIONZONE) != 0) {
-						tileflags |= TILESTATE_PROTECTIONZONE;
-					} else if ((flags & OTBM_TILEFLAG_NOPVPZONE) != 0) {
-						tileflags |= TILESTATE_NOPVPZONE;
-					} else if ((flags & OTBM_TILEFLAG_PVPZONE) != 0) {
-						tileflags |= TILESTATE_PVPZONE;
-					}
-
-					if ((flags & OTBM_TILEFLAG_NOLOGOUT) != 0) {
-						tileflags |= TILESTATE_NOLOGOUT;
-					}
-					break;
+		for (auto& owned : parsed.items) {
+			Item* item = owned.release();
+			if (tile) {
+				tile->internalAddThing(item);
+				item->startDecaying();
+				item->setLoadedFromMap(true);
+			} else if (item->isGroundTile()) {
+				if (ground_item) {
+					ParsedItemDeleter{}(ground_item);
 				}
-
-				case OTBM_ATTR_ITEM: {
-					uint16_t itemId = 0;
-					Item* item = Item::CreateItem(propStream, &itemId);
-					if (!item) {
-						if (!allowUnsupportedMapVersions) {
-							setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
-							return false;
-						}
-						std::cout << "[Warning - IOMap::loadMap] Skipping unsupported item ID " << itemId
-						          << " at [x: " << x << ", y: " << y << ", z: " << z
-						          << "]; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
-						// The rest of this v1 tile's inline attributes belong to the
-						// skipped item and cannot be interpreted safely.
-						propStream.skip(propStream.size());
-						break;
-					}
-
-					if (isHouseTile && item->isMoveable()) {
-						std::cout << "[Warning - IOMap::loadMap] Moveable item with ID: " << item->getID()
-						          << ", in house: " << house->getId() << ", at position [x: " << x << ", y: " << y
-						          << ", z: " << z << "]." << std::endl;
-						delete item;
-					} else {
-						if (item->getItemCount() == 0) {
-							item->setItemCount(1);
-						}
-
-						if (tile) {
-							tile->internalAddThing(item);
-							item->startDecaying();
-							item->setLoadedFromMap(true);
-						} else if (item->isGroundTile()) {
-							delete ground_item;
-							ground_item = item;
-						} else {
-							tile = createTile(ground_item, item, x, y, z);
-							tile->internalAddThing(item);
-							item->startDecaying();
-							item->setLoadedFromMap(true);
-						}
-					}
-					break;
-				}
-
-				default:
-					setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Unknown tile attribute.", x, y, z));
-					return false;
-			}
-		}
-
-		for (auto& itemNode : tileNode.children) {
-			if (itemNode.type != OTBM_ITEM) {
-				setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Unknown node type.", x, y, z));
-				return false;
-			}
-
-			PropStream stream;
-			if (!loader.getProps(itemNode, stream)) {
-				setLastErrorString("Invalid item node.");
-				return false;
-			}
-
-			uint16_t itemId = 0;
-			Item* item = Item::CreateItem(stream, &itemId);
-			if (!item) {
-				if (!allowUnsupportedMapVersions) {
-					setLastErrorString(fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to create item.", x, y, z));
-					return false;
-				}
-				std::cout << "[Warning - IOMap::loadMap] Skipping unsupported item ID " << itemId << " at [x: " << x
-				          << ", y: " << y << ", z: " << z
-				          << "]; continuing because allowUnsupportedMapVersions is enabled." << std::endl;
-				continue;
-			}
-
-			if (!item->unserializeItemNode(loader, itemNode, stream)) {
-				if (!allowUnsupportedMapVersions) {
-					setLastErrorString(
-					    fmt::format("[x:{:d}, y:{:d}, z:{:d}] Failed to load item {:d}.", x, y, z, item->getID()));
-					delete item;
-					return false;
-				}
-				std::cout << "[Warning - IOMap::loadMap] Skipping item ID " << item->getID() << " at [x: " << x
-				          << ", y: " << y << ", z: " << z
-				          << "]; item attributes could not be parsed and allowUnsupportedMapVersions is enabled."
-				          << std::endl;
-				delete item;
-				continue;
-			}
-
-			if (isHouseTile && item->isMoveable()) {
-				std::cout << "[Warning - IOMap::loadMap] Moveable item with ID: " << item->getID()
-				          << ", in house: " << house->getId() << ", at position [x: " << x << ", y: " << y
-				          << ", z: " << z << "]." << std::endl;
-				delete item;
+				ground_item = item;
 			} else {
-				if (item->getItemCount() == 0) {
-					item->setItemCount(1);
-				}
-
-				if (tile) {
-					tile->internalAddThing(item);
-					item->startDecaying();
-					item->setLoadedFromMap(true);
-				} else if (item->isGroundTile()) {
-					delete ground_item;
-					ground_item = item;
-				} else {
-					tile = createTile(ground_item, item, x, y, z);
-					tile->internalAddThing(item);
-					item->startDecaying();
-					item->setLoadedFromMap(true);
-				}
+				tile = createTile(ground_item, item, x, y, z);
+				tile->internalAddThing(item);
+				item->startDecaying();
+				item->setLoadedFromMap(true);
 			}
 		}
 
@@ -426,7 +455,7 @@ bool IOMap::parseTileArea(OTB::Loader& loader, const OTB::Node& tileAreaNode, Ma
 			tile = createTile(ground_item, nullptr, x, y, z);
 		}
 
-		tile->setFlag(static_cast<tileflags_t>(tileflags));
+		tile->setFlag(static_cast<tileflags_t>(parsed.flags));
 
 		map.setTile(x, y, z, tile);
 	}

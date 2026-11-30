@@ -1,6 +1,7 @@
 #include "router.h"
 
 #include "cacheinfo.h"
+#include "editor.h"
 #include "error.h"
 #include "login.h"
 
@@ -23,11 +24,15 @@ auto router(std::string_view type, const json::object& body, std::string_view ip
 	if (type == "login") {
 		return handle_login(body, ip);
 	}
+	if (type == "editor_start_position") {
+		return handle_editor_start_position(body);
+	}
+	if (type == "editor_map_patch") {
+		return handle_editor_map_patch(body);
+	}
 
 	return make_error_response();
 }
-
-thread_local json::monotonic_resource mr;
 
 } // namespace
 
@@ -35,6 +40,10 @@ beast::http::message_generator tfs::http::handle_request(const beast::http::requ
                                                          std::string_view ip)
 {
 	auto&& [status, responseBody] = [&req, ip]() {
+		// Per request: a monotonic resource only frees on destruction, and editor
+		// map patches send up to a megabyte several times a second. The response
+		// is built in the default resource, so it outlives this one.
+		json::monotonic_resource mr;
 		boost::system::error_code ec;
 		auto requestBody = json::parse(req.body(), ec, &mr);
 		if (ec || !requestBody.is_object()) {

@@ -89,6 +89,28 @@ struct OTBM_Tile_coords
 
 #pragma pack()
 
+// Deletes a parsed item that never reached the map. Parsing registers unique
+// ids (Item::setUniqueId) and only removal from the game releases them, so they
+// are released here first (the item and everything inside it).
+struct ParsedItemDeleter
+{
+	void operator()(Item* item) const;
+};
+using ParsedItem = std::unique_ptr<Item, ParsedItemDeleter>;
+
+// One OTBM tile as read from a map file or from an editor's map patch: its
+// items in file order, still owned here, and the tile attributes.
+struct OTBM_ParsedTile
+{
+	uint16_t x = 0;
+	uint16_t y = 0;
+	uint8_t z = 0;
+	bool isHouseTile = false;
+	uint32_t houseId = 0;
+	uint32_t flags = TILESTATE_NONE;
+	std::vector<ParsedItem> items;
+};
+
 class IOMap
 {
 	static Tile* createTile(Item*& ground, Item* item, uint16_t x, uint16_t y, uint8_t z);
@@ -139,6 +161,12 @@ public:
 		const std::filesystem::path mapFile = ConfigManager::mapPath();
 		return mapFile.parent_path() / (mapFile.stem().string() + std::string{suffix});
 	}
+
+	/* Read one OTBM_TILE or OTBM_HOUSETILE node below a tile area at (baseX, baseY, z).
+	 * Shared by the map loader and the editor link's live map patches, so both
+	 * read tiles the same way. */
+	bool readTile(OTB::Loader& loader, const OTB::Node& tileNode, uint16_t baseX, uint16_t baseY, uint16_t z,
+	              OTBM_ParsedTile& parsed);
 
 	const std::string& getLastErrorString() const { return errorString; }
 
