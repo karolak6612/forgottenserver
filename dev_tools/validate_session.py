@@ -248,6 +248,8 @@ def validate(path: Path, problems: Problems) -> dict:
 
     if not manage and not (session.get("launch") or {}).get("readyFile"):
         problems.error("launch.readyFile is required when launch.manageServer is false")
+    if not manage and not (session.get("launch") or {}).get("readyToken"):
+        problems.error("launch.readyToken is required when launch.manageServer is false")
 
     resolved["server"] = resolved_server
     return resolved

@@ -40,11 +40,26 @@ struct InvalidOTBFormat final : LoadError
 class Loader
 {
 	MappedFile fileContents;
+	// Set by the in-memory constructor only.
+	std::string memoryContents;
+	ContentIt contentBegin = nullptr;
+	ContentIt contentEnd = nullptr;
 	Node root;
 	std::vector<char> propBuffer;
 
+	void checkIdentifier(const Identifier& acceptedIdentifier) const;
+
 public:
+	struct FromMemory
+	{};
+
 	Loader(const std::string& fileName, const Identifier& acceptedIdentifier);
+	// An OTB tree held in memory, such as a map patch sent by an editor.
+	Loader(FromMemory, std::string contents, const Identifier& acceptedIdentifier);
+
+	// Nodes point into the contents, so a loader stays where it was built.
+	Loader(const Loader&) = delete;
+	Loader& operator=(const Loader&) = delete;
 	bool getProps(const Node& node, PropStream& props);
 	const Node& parseTree();
 };

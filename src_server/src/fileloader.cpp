@@ -13,13 +13,28 @@ constexpr Identifier wildcard = {{'\0', '\0', '\0', '\0'}};
 
 Loader::Loader(const std::string& fileName, const Identifier& acceptedIdentifier) : fileContents(fileName)
 {
+	contentBegin = fileContents.begin();
+	contentEnd = fileContents.end();
+	checkIdentifier(acceptedIdentifier);
+}
+
+Loader::Loader(FromMemory, std::string contents, const Identifier& acceptedIdentifier) :
+    memoryContents(std::move(contents))
+{
+	contentBegin = memoryContents.data();
+	contentEnd = memoryContents.data() + memoryContents.size();
+	checkIdentifier(acceptedIdentifier);
+}
+
+void Loader::checkIdentifier(const Identifier& acceptedIdentifier) const
+{
 	constexpr auto minimalSize = sizeof(Identifier) + sizeof(Node::START) + sizeof(Node::type) + sizeof(Node::END);
-	if (fileContents.size() <= minimalSize) {
+	if (static_cast<size_t>(contentEnd - contentBegin) <= minimalSize) {
 		throw InvalidOTBFormat{};
 	}
 
 	Identifier fileIdentifier;
-	std::copy(fileContents.begin(), fileContents.begin() + fileIdentifier.size(), fileIdentifier.begin());
+	std::copy(contentBegin, contentBegin + fileIdentifier.size(), fileIdentifier.begin());
 	if (fileIdentifier != acceptedIdentifier && fileIdentifier != wildcard) {
 		throw InvalidOTBFormat{};
 	}
@@ -36,7 +51,7 @@ static Node& getCurrentNode(const NodeStack& nodeStack)
 
 const Node& Loader::parseTree()
 {
-	auto it = fileContents.begin() + sizeof(Identifier);
+	auto it = contentBegin + sizeof(Identifier);
 	if (static_cast<uint8_t>(*it) != Node::START) {
 		throw InvalidOTBFormat{};
 	}
@@ -45,7 +60,7 @@ const Node& Loader::parseTree()
 	NodeStack parseStack;
 	parseStack.push(&root);
 
-	for (; it != fileContents.end(); ++it) {
+	for (; it != contentEnd; ++it) {
 		switch (static_cast<uint8_t>(*it)) {
 			case Node::START: {
 				auto& currentNode = getCurrentNode(parseStack);
@@ -54,7 +69,7 @@ const Node& Loader::parseTree()
 				}
 				currentNode.children.emplace_back();
 				auto& child = currentNode.children.back();
-				if (++it == fileContents.end()) {
+				if (++it == contentEnd) {
 					throw InvalidOTBFormat{};
 				}
 				child.type = *it;
@@ -71,7 +86,7 @@ const Node& Loader::parseTree()
 				break;
 			}
 			case Node::ESCAPE: {
-				if (++it == fileContents.end()) {
+				if (++it == contentEnd) {
 					throw InvalidOTBFormat{};
 				}
 				break;

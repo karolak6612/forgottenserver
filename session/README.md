@@ -186,14 +186,49 @@ about ports or the ready protocol.
 restarts.
 
 ```text
-write session.json with launch.manageServer = false and launch.readyFile set
+write session.json with launch.manageServer = false, launch.readyFile and launch.readyToken set
 run: tfs --offline --session=<file> --ready-file=<that path> --ready-token=<nonce> --parent-pid=<editor pid>
 wait for status == "ready" and a matching token
 run: otclient.exe --session=<file>
 ```
 
+`launch.readyToken` is the nonce the editor passed with `--ready-token`: the
+client waits for a ready record that echoes it, exactly like a server it started
+itself.
+
 In both shapes the editor writes exactly one file and never has to template a
 `config.lua` or copy anything into the server's `data/`.
+
+### Editor link
+
+A server started in shape 2 also takes requests from the editor on its HTTP
+port (`httpPort` in the ready record), as JSON `POST /` bodies with a `type`.
+Every request carries `"token": "<the ready token>"`; the server answers only in
+offline mode and only when it was started with a ready token. Errors come back
+like the login API's, as `errorCode` / `errorMessage`.
+
+```text
+{"type": "editor_start_position", "token": "...", "position": [x, y, z]}
+    The next character to log in appears there instead of at its saved
+    position. Consumed by that one login.
+
+{"type": "editor_map_patch", "token": "...", "positions": [[x, y, z], ...], "otbm": "<base64>"}
+    otbm is an OTBM tree (identifier, root header, map data, tile areas) with
+    the new state of changed tiles. Every listed position loses its map items;
+    a position with a tile in the tree gets that tile's items and zone flags,
+    one without stays empty. Creatures stay where they are, and players in view
+    get the tile again. Answers {"replaced": n, "cleared": n, "keptItems": n},
+    plus "error" (HTTP 422) when the tree or a tile cannot be read. A tree
+    that cannot be read changes nothing; a single tile that cannot be read is
+    left empty, and every other listed tile is applied.
+    Items that refuse removal (a depot locker, a bed in a house) stay and are
+    not added a second time; keptItems counts them.
+```
+
+House membership of an existing tile is not changed by a patch, and spawns,
+houses, towns and waypoints are not patched: restart the session for those.
+The HTTP parser takes bodies up to 1 MiB, so a large change goes in several
+patches.
 
 ## Validating
 

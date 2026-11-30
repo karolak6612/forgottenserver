@@ -78,6 +78,9 @@
     <ClCompile Include="..\src\depotlocker.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\editorlink.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\events.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -273,6 +276,9 @@
     <ClCompile Include="..\src\http\listener.cpp">
       <Filter>Source Files\http</Filter>
     </ClCompile>
+    <ClCompile Include="..\src\http\editor.cpp">
+      <Filter>Source Files\http</Filter>
+    </ClCompile>
     <ClCompile Include="..\src\http\login.cpp">
       <Filter>Source Files\http</Filter>
     </ClCompile>
@@ -345,6 +351,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\src\depotlocker.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\editorlink.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="..\src\enums.h">
@@ -549,6 +558,9 @@
       <Filter>Header Files\http</Filter>
     </ClInclude>
     <ClInclude Include="..\src\http\router.h">
+      <Filter>Header Files\http</Filter>
+    </ClInclude>
+    <ClInclude Include="..\src\http\editor.h">
       <Filter>Header Files\http</Filter>
     </ClInclude>
     <ClInclude Include="..\src\http\login.h">

@@ -10,6 +10,7 @@
 #include "condition.h"
 #include "configmanager.h"
 #include "depotchest.h"
+#include "editorlink.h"
 #include "game.h"
 #include "inbox.h"
 #include "iologindata.h"
@@ -223,7 +224,14 @@ void ProtocolGame::login(uint32_t characterId, uint32_t accountId, OperatingSyst
 
 		player->setOperatingSystem(operatingSystem);
 
-		if (!g_game.placeCreature(player, player->getLoginPosition(), false, false, CONST_ME_TELEPORT)) {
+		// The map editor that launched this server asked for the next login to start at its view;
+		// a blocked tile there places the character next to it rather than in the temple.
+		const auto start = EditorLink::takeStartPosition();
+		if (start) {
+			player->loginPosition = *start;
+		}
+
+		if (!g_game.placeCreature(player, player->getLoginPosition(), false, start.has_value(), CONST_ME_TELEPORT)) {
 			if (!g_game.placeCreature(player, player->getTemplePosition(), false, true, CONST_ME_TELEPORT)) {
 				disconnectClient("Temple position is wrong. Contact the administrator.");
 				return;
@@ -284,6 +292,11 @@ void ProtocolGame::connect(uint32_t playerId, OperatingSystem_t operatingSystem)
 	player->clearModalWindows();
 	player->setOperatingSystem(operatingSystem);
 	player->isConnecting = false;
+
+	// A character still in the game is moved to the start position the map editor asked for.
+	if (const auto start = EditorLink::takeStartPosition()) {
+		g_game.internalTeleport(player, *start, false, FLAG_NOLIMIT);
+	}
 
 	player->client = getThis();
 	player->onCreatureAppear(player, false, CONST_ME_NONE);

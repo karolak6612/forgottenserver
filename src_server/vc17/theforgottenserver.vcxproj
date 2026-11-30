@@ -185,6 +185,7 @@
     <ClCompile Include="..\src\databasetasks.cpp" />
     <ClCompile Include="..\src\depotchest.cpp" />
     <ClCompile Include="..\src\depotlocker.cpp" />
+    <ClCompile Include="..\src\editorlink.cpp" />
     <ClCompile Include="..\src\events.cpp" />
     <ClCompile Include="..\src\fileloader.cpp" />
     <ClCompile Include="..\src\game.cpp" />
@@ -197,6 +198,7 @@
     <ClCompile Include="..\src\http\error.cpp" />
     <ClCompile Include="..\src\http\http.cpp" />
     <ClCompile Include="..\src\http\listener.cpp" />
+    <ClCompile Include="..\src\http\editor.cpp" />
     <ClCompile Include="..\src\http\login.cpp" />
     <ClCompile Include="..\src\http\router.cpp" />
     <ClCompile Include="..\src\http\session.cpp" />
@@ -280,6 +282,7 @@
     <ClInclude Include="..\src\definitions.h" />
     <ClInclude Include="..\src\depotchest.h" />
     <ClInclude Include="..\src\depotlocker.h" />
+    <ClInclude Include="..\src\editorlink.h" />
     <ClInclude Include="..\src\enums.h" />
     <ClInclude Include="..\src\events.h" />
     <ClInclude Include="..\src\fileloader.h" />
@@ -293,6 +296,7 @@
     <ClInclude Include="..\src\http\error.h" />
     <ClInclude Include="..\src\http\http.h" />
     <ClInclude Include="..\src\http\listener.h" />
+    <ClInclude Include="..\src\http\editor.h" />
     <ClInclude Include="..\src\http\login.h" />
     <ClInclude Include="..\src\http\router.h" />
     <ClInclude Include="..\src\http\session.h" />
